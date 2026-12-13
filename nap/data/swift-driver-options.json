@@ -1,0 +1,8494 @@
+{
+"-###": {
+"attrs": [],
+"kind": "flag",
+"numArgs": 0
+},
+"--": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "remaining",
+"numArgs": 0
+},
+"--abi": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--abort-on-module-fail": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--avoid-location": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--avoid-tool-args": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--compiler-style-diags": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--debug-mapping": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--deserialize-diff": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--deserialize-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--diagnose-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--disable-fail-on-error": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--disable-os-checks": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--disable-remove-deprecated-check": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--driver-mode=": {
+"attrs": [
+"helpHidden"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"--dump-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--empty-baseline": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--enable-remove-deprecated-check": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--error-on-abi-breakage": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--find-usr": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--generate-empty-baseline": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--generate-migration-script": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--generate-name-correction": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--help": {
+"attrs": [
+"frontend",
+"autolinkExtract",
+"moduleWrap",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--help-hidden": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--ignore-spi-group": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--ignored-usrs": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--input-paths": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--json": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--location": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--migrator": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--module": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--print-module": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--protocol-requirement-allow-list": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--swift-only": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"--target=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"--use-interface-for-module": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"--version": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-BF": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-BF=": {
+"attrs": [
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-BI": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-BI=": {
+"attrs": [
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-D": {
+"attrs": [
+"frontend"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-F": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-F=": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-Fsystem": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-I": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-I=": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-Isystem": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-L": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-L=": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-O": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Onone": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Oplayground": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Osize": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Ounchecked": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Raccess-note": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Raccess-note=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-Rcache-compile-job": {
+"attrs": [
+"frontend",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rcross-import": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rdependency-scan-cache": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rindexing-system-module": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmacro-loading": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmodule-api-import": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmodule-interface-rebuild": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmodule-loading": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmodule-recovery": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rmodule-serialization": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Rpass-missed=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-Rpass=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-Rskip-explicit-interface-build": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-S": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-Werror": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Wwarning": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Xcc": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Xclang-linker": {
+"attrs": [
+"helpHidden"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Xfrontend": {
+"attrs": [
+"helpHidden"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Xlinker": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-Xllvm": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-abi": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-abort-on-module-fail": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-access-notes-path": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-access-notes-path=": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-alias-module-names-in-module-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-allow-availability-platforms": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-allow-non-resilient-access": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-allowable-client": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-always-compile-output-files": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-always-rebuild-module-dependencies": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-analyze-request-evaluator": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-analyze-requirement-machine": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-api-diff-data-dir": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-api-diff-data-file": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-application-extension": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-application-extension-library": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-assert-config": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-assume-single-threaded": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-auto-bridging-header-chaining": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-autolink-force-load": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-autolink-library": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-avoid-emit-module-source-info": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-avoid-location": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-avoid-tool-args": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-backup-module-interface-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-backup-module-interface-path=": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-bad-file-descriptor-retry-count": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-baseline-dir": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-baseline-path": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-block-availability-platforms": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-blocklist-file": {
+"attrs": [
+"frontend",
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-breakage-allowlist-path": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-bridging-header-directory-for-print": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-bridging-header-pch-key": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-bsdk": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-build-id": {
+"attrs": [
+""
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-build-id=": {
+"attrs": [
+""
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-build-module-from-parseable-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-bypass-batch-mode-checks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-bypass-resilience-checks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-c": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cache-compile-job": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cache-disable-replay": {
+"attrs": [
+"frontend",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cache-replay-prefix-map": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "multiArg",
+"numArgs": 2
+},
+"-candidate-module-file": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-cas-backend": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cas-backend-mode=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-cas-emit-casid-file": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cas-path": {
+"attrs": [
+"frontend",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-cas-plugin-option": {
+"attrs": [
+"frontend",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-cas-plugin-path": {
+"attrs": [
+"frontend",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-check-api-availability-only": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-check-onone-completeness": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-checked-async-objc-bridging=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-clang-build-session-file": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-header-expose-decls=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-clang-header-expose-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-include-tree-filelist": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-include-tree-root": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-scanner-module-cache-path": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-target": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-clang-target-variant": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-code-complete-call-pattern-heuristics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-code-complete-inits-in-postfix-expr": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-color-diagnostics": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-compare-to-baseline-path": {
+"attrs": [
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-compile-module-from-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-compiler-assertions": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-compiler-style-diags": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-concurrency-model": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-concurrency-model=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-conditional-runtime-records": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-const-gather-protocols-file": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-continue-building-after-errors": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-coverage-prefix-map": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-cross-module-optimization": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-crosscheck-unqualified-lookup": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cs-profile-generate": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cs-profile-generate=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-cxx-interop-getters-setters-as-properties": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cxx-interop-use-opaque-pointer-for-moveonly": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-cxx-interoperability-mode=": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-debug-assert-after-parse": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-assert-immediately": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-callsite-info": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-constraints": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-constraints-attempt": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-debug-constraints-on-line": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-debug-constraints-on-line=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-debug-crash-after-parse": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-crash-immediately": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-cycles": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-diagnostic-names": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-emit-invalid-swiftinterface-syntax": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-forbid-typecheck-prefix": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-debug-generic-signatures": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-info-for-profiling": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-info-format=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-debug-info-store-invocation": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-inverse-requirements": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-mapping": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-module-path": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-debug-module-path=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-debug-prefix-map": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-debug-requirement-machine=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-debug-time-expression-type-checking": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debug-time-function-bodies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debugger-support": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-debugger-testing-transform": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-default-isolation": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-default-isolation=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-define-always-enabled-availability-domain": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-define-availability": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-define-disabled-availability-domain": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-define-dynamic-availability-domain": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-define-enabled-availability-domain": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dependency-scan-cache-path": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dependency-scan-serialize-diagnostics-path": {
+"attrs": [
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-deprecated-integrated-repl": {
+"attrs": [
+"frontend",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-deserialize-diff": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-deserialize-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-diagnose-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-diagnostic-documentation-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-diagnostic-style": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-diagnostic-style=": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-diagnostics-editor-mode": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-digester-breakage-allowlist-path": {
+"attrs": [
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-digester-mode": {
+"attrs": [
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-direct-clang-cc1-module-build": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-access-control": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-actor-data-race-checks": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-address-dependencies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-aggressive-reg2mem": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-alias-module-names-in-module-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-all-autolinking": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-arc-opts": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-arm64-corocc": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-assembly-vision-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-ast-verifier": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-async-frame-pointer-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-async-frame-push-pop-metadata": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-autolink-framework": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-disable-autolink-frameworks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-autolink-library": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-disable-autolinking-runtime-compatibility": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-autolinking-runtime-compatibility-concurrency": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-autolinking-runtime-compatibility-dynamic-replacements": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-availability-checking": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-batch-mode": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-bridging-pch": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-building-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-callee-allocated-coro-abi": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-clang-spi": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-clang-target": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-clangimporter-source-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-client-retain-release": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-cmo": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-collocate-metadata-functions": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-colocate-type-descriptors": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-concrete-type-metadata-mangled-name-accessors": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-const-value-importing": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-cross-import-overlay-search": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-cross-import-overlays": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-cxx-interop-requirement-at-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-debugger-shadow-copies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-deserialization-recovery": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-deserialization-safety": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-diagnostic-passes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-dynamic-actor-isolation": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-emit-generic-class-ro_t-list": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-emit-type-malloc-for-coro-frame": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-experimental-clang-importer-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-experimental-feature": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-disable-experimental-lifetime-dependence-inference": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-experimental-opened-existential-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-experimental-parser-round-trip": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-experimental-string-processing": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-fail-on-error": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-fine-module-tracing": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-force-load-symbols": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-fragile-relative-protocol-tables": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-generic-metadata-prespecialization": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-implicit-concurrency-module-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-implicit-cxx-module-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-implicit-string-processing-module-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-implicit-swift-modules": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-import-ptrauth-field-function-pointers": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-incremental-file-hashing": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-incremental-imports": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-incremental-llvm-codegen": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-infer-public-sendable": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-interface-lock": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-invalid-ephemeralness-as-error": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-large-loadable-types-reg2mem": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-layout-string-value-witnesses": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-layout-string-value-witnesses-instantiation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-legacy-type-info": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-lifetime-dependence-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-llvm-merge-functions-pass": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-llvm-optzns": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-llvm-value-names": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-llvm-verify": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-llvm-verify-each": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-migrator-fixits": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-module-selectors-in-module-interface": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-modules-validate-system-headers": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-named-lazy-import-as-member-loading": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-named-lazy-member-loading": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-new-llvm-pass-manager": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-new-operator-lookup": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-nonfrozen-enum-exhaustivity-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-noreturn-prediction": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-nskeyedarchiver-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-objc-attr-requires-foundation-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-objc-interop": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-objective-c-protocol-symbolic-references": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-only-one-dependency-file": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-os-checks": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-ossa-complete-lifetimes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-ossa-opts": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-ossa-verify-complete": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-playground-transform": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-preallocated-instantiation-caches": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-previous-implementation-calls-in-dynamic-replacements": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-print-missing-imports-in-module-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-profiling-marker-thunks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-readonly-static-objects": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-reflection-metadata": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-reflection-names": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-relative-protocol-witness-tables": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-remove-deprecated-check": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-requirement-machine-concrete-contraction": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-requirement-machine-loop-normalization": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-requirement-machine-reuse": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-round-trip-debug-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sandbox": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sending-args-and-results-with-region-based-isolation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sil-opaque-values": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sil-ownership-verifier": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sil-partial-apply": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-sil-perf-optzns": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-split-cold-code": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-stack-protector": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-standard-substitutions-in-reflection-mangling": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-subst-sil-function-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-swift-bridge-attr": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-swift-specific-llvm-optzns": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-swift3-objc-inference": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-target-os-checking": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-testable-attr-requires-testable-module": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-throws-prediction": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-type-layout": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-typo-correction": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-upcoming-feature": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-disable-verify-exclusivity": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disable-x86_64-corocc": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-disallow-use-new-driver": {
+"attrs": [],
+"kind": "flag",
+"numArgs": 0
+},
+"-dissable-cond-fail-message-annotation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-downgrade-typecheck-interface-error": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-always-rebuild-dependents": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-batch-count": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-driver-batch-seed": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-driver-batch-size-limit": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-driver-emit-fine-grained-dependency-dot-file-after-every-import": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-filelist-threshold": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-driver-filelist-threshold=": {
+"attrs": [],
+"kind": "joined",
+"numArgs": 0
+},
+"-driver-force-response-files": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-actions": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-bindings": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-derived-output-file-map": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-graphviz": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-jobs": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-print-output-file-map": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-show-incremental": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-show-job-lifecycle": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-skip-execution": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-time-compilation": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-use-filelists": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-use-frontend-path": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-driver-verify-fine-grained-dependency-graph-after-every-import": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-driver-warn-unused-options": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-api-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dump-ast": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-ast-format": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dump-availability-scopes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-clang-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-clang-lookup-tables": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-interface-hash": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-jit": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-dump-macro-expansions": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-migration-states-dir": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dump-parse": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-pcm": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-requirement-machine": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-scope-maps": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-dump-sdk": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-source-file-imports": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-type-info": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-type-witness-systems": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dump-usr": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-dwarf-version=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-dynamic-member-lookup-depth-limit=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-e": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-embed-bitcode": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-embed-bitcode-marker": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-embed-tbd-for-module": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-abi-descriptor-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-api-descriptor": {
+"attrs": [
+"noInteractive",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-api-descriptor-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-assembly": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-ast": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-bc": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-clang-header-min-access": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-clang-header-nonmodular-includes": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-clang-header-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-const-values": {
+"attrs": [
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-const-values-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-dependencies": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-dependencies-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-digester-baseline": {
+"attrs": [
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-digester-baseline-path": {
+"attrs": [
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-empty-object-file": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-executable": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-extension-block-symbols": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-fine-grained-dependency-sourcefile-dot-files": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-fixits-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-imported-modules": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-ir": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-irgen": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-library": {
+"attrs": [
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-loaded-module-trace": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-loaded-module-trace-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-loaded-module-trace-path=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-emit-lowered-sil": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-macro-expansion-files": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-migrated-file-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-dependencies-path": {
+"attrs": [
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-doc": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-doc-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-interface": {
+"attrs": [
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-interface-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-path=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-emit-module-semantic-info-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-separately-wmo": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-serialize-diagnostics-path": {
+"attrs": [
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-source-info": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-source-info-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-module-summary": {
+"attrs": [
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-module-summary-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-objc-header": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-objc-header-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-object": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-package-module-interface-path": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-parse": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-parseable-module-interface": {
+"attrs": [
+"helpHidden",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-parseable-module-interface-path": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-pch": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-pcm": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-private-module-interface-path": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-reference-dependencies": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-reference-dependencies-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-remap-file-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-sib": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-sibgen": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-sil": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-silgen": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-singleton-metadata-pointer": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-sorted-sil": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-stack-promotion-checks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-supported-arguments": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-supported-features": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-symbol-graph": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-symbol-graph-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-tbd": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-emit-tbd-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-tbd-path=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-emit-variant-abi-descriptor-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-api-descriptor-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-module-doc-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-module-interface-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-module-path": {
+"attrs": [
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-module-source-info-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-package-module-interface-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-variant-private-module-interface-path": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-emit-verbose-sil": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-empty-abi-descriptor": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-empty-baseline": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-access-control": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-actor-data-race-checks": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-address-dependencies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-aggressive-reg2mem": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-anonymous-context-mangled-names": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-arm64-corocc": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-assembly-vision-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-ast-verifier": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-async-frame-pointer-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-async-frame-push-pop-metadata": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-autolinking-runtime-compatibility-bytecode-layouts": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-bare-slash-regex": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-batch-mode": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-bridging-pch": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-builtin-module": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-callee-allocated-coro-abi": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-client-retain-release": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-cmo-everything": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-collocate-metadata-functions": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-colocate-type-descriptors": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-cond-fail-message-annotation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-constraint-solver-performance-hacks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-copy-propagation": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-copy-propagation=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-enable-cross-import-overlays": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-default-cmo": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-deserialization-recovery": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-deserialization-safety": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-destroy-hoisting=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-enable-deterministic-check": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-dynamic-replacement-chaining": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-emit-generic-class-ro_t-list": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-emit-type-malloc-for-coro-frame": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-additive-arithmetic-derivation": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-async-demotion": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-async-top-level": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-concise-pound-file": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-concurrency": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-cxx-interop": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-distributed": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-eager-clang-module-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-feature": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-enable-experimental-flow-sensitive-concurrent-captures": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-forward-mode-differentiation": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-lifetime-dependence-inference": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-move-only": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-named-opaque-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-opaque-type-erasure": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-opened-existential-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-pairwise-build-block": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-static-assert": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-experimental-string-processing": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-explicit-existential-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-fragile-relative-protocol-tables": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-implicit-dynamic": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-import-ptrauth-field-function-pointers": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-incremental-file-hashing": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-incremental-imports": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-invalid-ephemeralness-as-error": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-large-loadable-types-reg2mem": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-layout-string-value-witnesses": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-layout-string-value-witnesses-instantiation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-lexical-lifetimes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-lexical-lifetimes=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-enable-library-evolution": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-lifetime-dependence-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-llvm-value-names": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-llvm-verify-each": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-llvm-vfe": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-llvm-wme": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-module-selectors-in-module-interface": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-move-inout-stack-protector": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-new-llvm-pass-manager": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-new-operator-lookup": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-nonfrozen-enum-exhaustivity-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-noreturn-prediction": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-nskeyedarchiver-diagnostics": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-objc-attr-requires-foundation-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-objc-interop": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-objective-c-protocol-symbolic-references": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-only-one-dependency-file": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-operator-designated-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-ossa-complete-lifetimes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-ossa-modules": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-ossa-verify-complete": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-pack-metadata-stack-promotion": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-pack-metadata-stack-promotion=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-enable-private-imports": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-profiling-marker-thunks": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-recompilation-to-ossa-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-relative-protocol-witness-tables": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-remove-deprecated-check": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-requirement-machine-opaque-archetypes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-resilience": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-round-trip-debug-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-sil-opaque-values": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-single-module-llvm-emission": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-source-import": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-spec-devirt": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-split-cold-code": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-stack-protector": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-swift3-objc-inference": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-target-os-checking": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-testable-attr-requires-testable-module": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-testing": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-throw-without-try": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-throws-prediction": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-type-layout": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-upcoming-feature": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-enable-verify-exclusivity": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-volatile-modules": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enable-x86_64-corocc": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-enforce-exclusivity=": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-entry-point-function-name": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-error-on-abi-breakage": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-allow-module-with-compiler-errors": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-allow-non-resilient-access": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-allowed-reexported-modules=": {
+"attrs": [
+"noDriver"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-experimental-c-foreign-reference-types": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-clang-importer-direct-cc1-scan": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-emit-module-separately": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-emit-variant-module": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-explicit-module-build": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-force-workaround-broken-modules": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-hermetic-seal-at-link": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-lazy-typecheck": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-package-bypass-resilience": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-package-cmo": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-package-cmo-abort-on-deserialization-fail": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-package-interface-load": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-performance-annotations": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-platform-c-calling-convention": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-experimental-platform-c-calling-convention=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-experimental-print-full-convention": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-serialize-debug-info": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-skip-all-function-bodies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-skip-non-exportable-decls": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-skip-non-inlinable-function-bodies": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-skip-non-inlinable-function-bodies-without-types": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-spi-imports": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-experimental-spi-only-imports": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-explain-module-dependency": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-explain-module-dependency-detailed": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-explicit-auto-linking": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-explicit-dependency-graph-format=": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-explicit-interface-module-build": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-explicit-module-build": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-explicit-swift-module-map-file": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-export-as": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-external-pass-pipeline-filename": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-external-plugin-path": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-file-compilation-dir": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-file-prefix-map": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-filelist": {
+"attrs": [
+"frontend",
+"noDriver",
+"argumentIsFileList"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-find-usr": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-fine-grained-timers": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-fixit-all": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-force-public-linkage": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-force-single-frontend-invocation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-force-struct-type-layouts": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-formal-cxx-interoperability-mode=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-framework": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-frontend-parseable-output": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-function-sections": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-g": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-gcc-toolchain": {
+"attrs": [
+"helpHidden",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-gdwarf-types": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-gen-reproducer": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-gen-reproducer-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-generate-empty-baseline": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-generate-migration-script": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-generate-name-correction": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-gline-tables-only": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-gnone": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-group-info-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-gsil": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-h": {
+"attrs": [],
+"kind": "flag",
+"numArgs": 0
+},
+"-help": {
+"attrs": [
+"frontend",
+"autolinkExtract",
+"moduleWrap",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-help-hidden": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-i": {
+"attrs": [],
+"kind": "flag",
+"numArgs": 0
+},
+"-ignore-always-inline": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-ignore-module-source-info": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-ignore-spi-group": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-ignored-usrs": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-import-bridging-header": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-import-cf-types": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-import-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-import-objc-header": {
+"attrs": [
+"helpHidden",
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-import-pch": {
+"attrs": [
+"helpHidden",
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-import-prescan": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-import-underlying-module": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-in-place": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-in-process-plugin-server-path": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-include-spi-symbols": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-include-submodules": {
+"attrs": [
+"noDriver",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-incremental": {
+"attrs": [
+"helpHidden",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-incremental-dependency-scan": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-indent-switch-case": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-indent-width": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-index-file": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-file-path": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-index-ignore-clang-modules": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-ignore-stdlib": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-ignore-system-modules": {
+"attrs": [
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-include-locals": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-store-compress": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-store-path": {
+"attrs": [
+"frontend",
+"argumentIsPath",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-index-system-modules": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-index-unit-output-path": {
+"attrs": [
+"frontend",
+"argumentIsPath",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-index-unit-output-path-filelist": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-input-file-key": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-input-paths": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-interface-compiler-version": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-internal-import-bridging-header": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-internal-import-pch": {
+"attrs": [
+"helpHidden",
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-internalize-at-link": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-interpret": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-ir-output-dir": {
+"attrs": [
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-ir-output-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-ir-profile-generate": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-ir-profile-generate=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-ir-profile-use=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-j": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-json": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-l": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-language-mode": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-ld-path=": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-libc": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-library-level": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-library-level=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-line-range": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-link-objc-runtime": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-lldb-repl": {
+"attrs": [
+"helpHidden",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-load-dependency-scan-cache": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-load-pass-plugin=": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-load-plugin-executable": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-load-plugin-library": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-load-resolved-plugin": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-locale": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-localization-path": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-location": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-lto-library": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-lto=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-max-substitution-count=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-max-substitution-depth=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-merge-modules": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-mergeable-symbols": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-mergeable-traps": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-migrate-keep-objc-visibility": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-migrator": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-migrator-update-sdk": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-migrator-update-swift": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-min-runtime-version": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-min-swift-runtime-version": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-min-valid-pointer-value=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-minimum-access-level": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-abi-name": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-alias": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-cache-path": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-can-import": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-can-import-version": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "multiArg",
+"numArgs": 3
+},
+"-module-import-from-cas": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-module-interface-preserve-types-as-written": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-module-link-name": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-link-name=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-module-list-file": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-module-load-mode": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-name": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-module-name=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-new-driver-path": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-no-allocations": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-auto-bridging-header-chaining": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-cache-compile-job": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-clang-include-tree": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-clang-module-breadcrumbs": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-color-diagnostics": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-emit-module-separately": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-emit-module-separately-wmo": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-link-objc-runtime": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-parallel-scan": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-scanner-module-validation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-serialize-debugging-options": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-static-executable": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-static-stdlib": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-stdlib-rpath": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-strict-implicit-module-context": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-toolchain-stdlib-rpath": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-verbose-asm": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-verify-emitted-module-interface": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-warnings-as-errors": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-no-whole-module-optimization": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-nonlib-dependency-scanner": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-nostartfiles": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-nostdimport": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-nostdlibimport": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-num-threads": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-o": {
+"attrs": [
+"frontend",
+"noInteractive",
+"autolinkExtract",
+"moduleWrap",
+"synthesizeInterface",
+"argumentIsPath",
+"cacheInvariant"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-omit-extension-block-symbols": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-output-dir": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-output-file-map": {
+"attrs": [
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-output-file-map=": {
+"attrs": [
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-output-filelist": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-package-cmo": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-package-description-version": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-package-name": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-parallel-scan": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-parse": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-parse-as-library": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-parse-sil": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-parse-stdlib": {
+"attrs": [
+"helpHidden",
+"frontend",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-parseable-output": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-pc-macro": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-pch-disable-validation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-pch-output-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-platform-availability-inheritance-map-path": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-playground": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-playground-high-performance": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-playground-option": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-plugin-path": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-prebuilt-module-cache-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-prebuilt-module-cache-path=": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-prefix-serialized-debugging-options": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-prespecialize-generic-metadata": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-pretty-print": {
+"attrs": [
+""
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-previous-module-installname-map-file": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-primary-file": {
+"attrs": [
+"frontend",
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-primary-filelist": {
+"attrs": [
+"frontend",
+"noDriver",
+"argumentIsFileList"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-print-ast": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-ast-decl": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-clang-stats": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-diagnostic-groups": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-educational-notes": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-explicit-dependency-graph": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-fully-qualified-types": {
+"attrs": [
+"noDriver",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-inst-counts": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-llvm-inline-tree": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-module": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-preprocessed-explicit-dependency-graph": {
+"attrs": [
+"helpHidden"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-static-build-config": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-stats": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-supported-features": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-target-info": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-print-zero-stats": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-profile-coverage-mapping": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-profile-generate": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-profile-sample-use=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-profile-stats-entities": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-profile-stats-events": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-profile-use=": {
+"attrs": [
+"frontend",
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-project-name": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-protocol-requirement-allow-list": {
+"attrs": [
+"noDriver",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-public-autolink-library": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-public-module-name": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-read-legacy-type-info-path=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-reflection-metadata-for-debugger-only": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-register-module-dependency": {
+"attrs": [],
+"kind": "separate",
+"numArgs": 0
+},
+"-remove-runtime-asserts": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-repl": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-report-errors-to-debugger": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-require-explicit-availability": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-require-explicit-availability-target": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-require-explicit-availability=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-require-explicit-sendable": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-requirement-machine-max-concrete-nesting=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-requirement-machine-max-concrete-size=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-requirement-machine-max-rule-count=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-requirement-machine-max-rule-length=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-requirement-machine-max-split-concrete-equiv-class-attempts=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-requirement-machine-max-type-differences=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-resolve-imports": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-resolved-plugin-verification": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-resource-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-runtime-compatibility-version": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sanitize-address-use-odr-indicator": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sanitize-coverage=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-sanitize-recover=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-sanitize-stable-abi": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sanitize=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "commaJoined",
+"numArgs": 0
+},
+"-save-optimization-record": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-save-optimization-record-passes": {
+"attrs": [
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-save-optimization-record-path": {
+"attrs": [
+"frontend",
+"argumentIsPath",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-save-optimization-record=": {
+"attrs": [
+"frontend"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-save-temps": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-scan-dependencies": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-scanner-debug-write-output": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-scanner-module-validation": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-scanner-output-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-scanner-prefix-map": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-scanner-prefix-map-paths": {
+"attrs": [
+"frontend"
+],
+"kind": "multiArg",
+"numArgs": 2
+},
+"-scanner-prefix-map-sdk": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-scanner-prefix-map-toolchain": {
+"attrs": [
+""
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sdk": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sdk-module-cache-path": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-serialize-breaking-changes-path": {
+"attrs": [
+"noInteractive",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-serialize-debugging-options": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-serialize-dependency-scan-cache": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-serialize-diagnostics": {
+"attrs": [
+"frontend",
+"noInteractive",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-serialize-diagnostics-path": {
+"attrs": [
+"frontend",
+"noBatch",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-serialize-diagnostics-path=": {
+"attrs": [
+"frontend",
+"noBatch",
+"argumentIsPath",
+"supplementaryOutput",
+"cacheInvariant"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-serialize-module-interface-dependency-hashes": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-serialize-parseable-module-interface-dependency-hashes": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-serialized-path-obfuscate": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-show-diagnostics-after-fatal": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-based-debuginfo": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-debug-serialization": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-inline-caller-benefit-reduction-factor": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sil-inline-threshold": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sil-output-dir": {
+"attrs": [
+"argumentIsPath",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sil-output-path": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sil-ownership-verify-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-stop-optzns-before-lowering-ownership": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-unroll-threshold": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-sil-verify-all": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sil-verify-none": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-skip-inherited-docs": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-skip-protocol-implementations": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-skip-synthesized-members": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-solver-disable-prepared-overloads": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-solver-disable-splitter": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-solver-enable-prepared-overloads": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-solver-expression-time-threshold=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-solver-memory-threshold=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-solver-scope-threshold=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-solver-shrink-unsolved-threshold": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-solver-trail-threshold=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-stack-promotion-limit": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-static": {
+"attrs": [
+"frontend",
+"noInteractive",
+"moduleInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-static-executable": {
+"attrs": [],
+"kind": "flag",
+"numArgs": 0
+},
+"-static-stdlib": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-stats-output-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-strict-concurrency=": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-strict-implicit-module-context": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-strict-memory-safety": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-strict-memory-safety:migrate": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-supplementary-output-file-map": {
+"attrs": [
+"frontend",
+"noDriver",
+"cacheInvariant"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-suppress-notes": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-suppress-remarks": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-suppress-static-exclusivity-swap": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-suppress-warnings": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-swift-async-frame-pointer=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-swift-module-cross-import": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "multiArg",
+"numArgs": 2
+},
+"-swift-module-file=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-swift-only": {
+"attrs": [
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-swift-version": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-switch-checking-invocation-threshold=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-symbol-graph-allow-availability-platforms": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-symbol-graph-block-availability-platforms": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-symbol-graph-minimum-access-level": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-symbol-graph-pretty-print": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-symbol-graph-skip-inherited-docs": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-symbol-graph-skip-synthesized-members": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"supplementaryOutput"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-sysroot": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-tab-width": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target": {
+"attrs": [
+"frontend",
+"moduleWrap",
+"synthesizeInterface",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-cpu": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-min-inlining-version": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-sdk-name": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-sdk-version": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-variant": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-target-variant-sdk-version": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-tbd-compatibility-version": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-tbd-compatibility-version=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-tbd-current-version": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-tbd-current-version=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-tbd-install_name": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-tbd-install_name=": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-tbd-is-installapi": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-test-dependency-scan-cache-serialization": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-testable-import-module": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-throws-as-traps": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-toolchain-stdlib-rpath": {
+"attrs": [
+"helpHidden",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-tools-directory": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-trace-stats-events": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-track-system-dependencies": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-trap-function": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-triple": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-type-info-dump-filter=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-typecheck": {
+"attrs": [
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-typecheck-module-from-interface": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-typo-correction-limit": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-unavailable-decl-optimization=": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-update-code": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-clang-function-types": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-frontend-parseable-output": {
+"attrs": [
+"helpHidden",
+"cacheInvariant"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-interface-for-module": {
+"attrs": [
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-use-jit": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-ld=": {
+"attrs": [
+"doesNotAffectIncrementalBuild"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-use-malloc": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-static-resource-dir": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-use-tabs": {
+"attrs": [
+"noInteractive",
+"noBatch"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-user-module-version": {
+"attrs": [
+"frontend",
+"moduleInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-v": {
+"attrs": [
+"doesNotAffectIncrementalBuild",
+"synthesizeInterface"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-validate-clang-modules-once": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-validate-prior-dependency-scan-cache": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-validate-tbd-against-ir=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-value-recursion-threshold": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-verbose-asm": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-additional-file": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-verify-additional-prefix": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-verify-all-substitution-maps": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-apply-fixes": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-debug-info": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-emitted-module-interface": {
+"attrs": [
+"noInteractive",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-generic-signatures": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-verify-ignore-macro-note": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-ignore-unknown": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-ignore-unrelated": {
+"attrs": [
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-incremental-dependencies": {
+"attrs": [
+"helpHidden",
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-verify-type-layout": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-version": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-version-independent-apinotes": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-vfsoverlay": {
+"attrs": [
+"frontend",
+"argumentIsPath"
+],
+"kind": "joinedOrSeparate",
+"numArgs": 0
+},
+"-vfsoverlay=": {
+"attrs": [],
+"kind": "joined",
+"numArgs": 0
+},
+"-visualc-tools-root": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-visualc-tools-version": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-warn-concurrency": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-implicit-overrides": {
+"attrs": [
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-long-expression-type-checking": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-warn-long-expression-type-checking=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-warn-long-function-bodies": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-warn-long-function-bodies=": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "joined",
+"numArgs": 0
+},
+"-warn-on-editor-placeholder": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-on-potentially-unavailable-enum-case": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-soft-deprecated": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-swift3-objc-inference": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-swift3-objc-inference-complete": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warn-swift3-objc-inference-minimal": {
+"attrs": [
+"helpHidden",
+"frontend",
+"doesNotAffectIncrementalBuild"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-warnings-as-errors": {
+"attrs": [
+"frontend"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-weak-link-at-target": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noDriver"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-whole-module-optimization": {
+"attrs": [
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-windows-sdk-root": {
+"attrs": [
+"frontend",
+"synthesizeInterface",
+"argumentIsPath"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-windows-sdk-version": {
+"attrs": [
+"frontend",
+"synthesizeInterface"
+],
+"kind": "separate",
+"numArgs": 0
+},
+"-wmo": {
+"attrs": [
+"helpHidden",
+"frontend",
+"noInteractive"
+],
+"kind": "flag",
+"numArgs": 0
+},
+"-working-directory": {
+"attrs": [],
+"kind": "separate",
+"numArgs": 0
+},
+"-working-directory=": {
+"attrs": [],
+"kind": "joined",
+"numArgs": 0
+},
+"<input>": {
+"attrs": [
+"argumentIsPath"
+],
+"kind": "input",
+"numArgs": 0
+}
+}
