@@ -140,6 +140,9 @@ Other facts from the same test:
 
 ## Limits
 
+- **Swift 6.3 or newer (Xcode 26).** `nap` needs the swift-driver flag
+  `-enable-incremental-file-hashing`. Swift 6.1 (Xcode 16.4) does not know it,
+  and `nap build` says so and stops. Older toolchains are not supported yet.
 - **The root paths must have the same length.** The tool replaces the old path
   by the new path in binary files, and no offset may move. A symlink does not
   help: SwiftPM resolves it to the real path. `nap new` solves this for

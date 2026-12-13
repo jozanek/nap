@@ -8,9 +8,15 @@ on:
 
 jobs:
   test:
-    runs-on: macos-latest
+    # Two macOS versions, so two Xcode and swift-driver versions.
+    # `fail-fast: false` shows the result of each one.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Show the toolchain
         run: |
           swift --version

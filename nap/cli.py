@@ -14,7 +14,11 @@ def _after_dashes(values):
 
 def cmd_build(args):
     flags = _after_dashes(args.flags)
-    result = swift.build(args.root, flags or None, build_tests=not args.no_tests)
+    try:
+        result = swift.build(args.root, flags or None, build_tests=not args.no_tests)
+    except swift.UnsupportedToolchain as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
     return result.returncode
 
 
@@ -46,7 +50,7 @@ def cmd_restore(args):
 def cmd_refresh(args):
     try:
         return worktree.refresh(args.donor, args.remote, args.branch)
-    except worktree.WorktreeError as e:
+    except (worktree.WorktreeError, swift.UnsupportedToolchain) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
 

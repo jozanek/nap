@@ -56,6 +56,14 @@ class Manifest(unittest.TestCase):
         args = list(manifest.compile_commands(self.path))[0][1:]
         self.assertEqual(manifest.priors_path(args), "/r/.build/debug/Tiny.build/primary.priors")
 
+    def test_priors_are_named_after_the_swiftdeps_file_of_the_output_file_map(self):
+        folder = tempfile.mkdtemp()
+        for name in ("primary", "master"):
+            ofm = os.path.join(folder, name + ".json")
+            with open(ofm, "w") as f:
+                json.dump({"": {"swift-dependencies": "/x/%s.swiftdeps" % name}}, f)
+            self.assertEqual(manifest.priors_path(["-output-file-map", ofm]), os.path.join(folder, name + ".priors"))
+
 
 if __name__ == "__main__":
     unittest.main()

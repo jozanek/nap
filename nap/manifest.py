@@ -65,8 +65,23 @@ def module_name(args):
 
 
 def priors_path(args):
-    """The build record of a module sits next to its output file map."""
+    """The build record of a module (`<name>.priors`) sits next to its output file map.
+
+    swift-driver names it after the `swift-dependencies` file of the output file
+    map: `primary.swiftdeps` gives `primary.priors` (SwiftPM 6.3), and
+    `master.swiftdeps` gives `master.priors` (SwiftPM 6.1). If we cannot read the
+    map (for example before the first build), we use `primary.priors`.
+    """
     for i, a in enumerate(args):
         if a == "-output-file-map":
-            return os.path.join(os.path.dirname(args[i + 1]), "primary.priors")
+            ofm = args[i + 1]
+            name = "primary"
+            try:
+                with open(ofm, encoding="utf-8") as f:
+                    deps = json.load(f).get("", {}).get("swift-dependencies")
+                if deps:
+                    name = os.path.splitext(os.path.basename(deps))[0]
+            except (OSError, ValueError, AttributeError):
+                pass
+            return os.path.join(os.path.dirname(ofm), name + ".priors")
     return None
