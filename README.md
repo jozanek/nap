@@ -1,0 +1,216 @@
+# nap
+
+**N**o **A**bsolute **P**aths: reuse a SwiftPM build folder in another git worktree.
+
+*Why the name?* A build folder is full of absolute paths, and they are the
+reason it cannot move to another folder. `nap` replaces them, so the build can
+move, and your new worktree can take a nap while the old build does the work.
+(Yes, the other NAP too: nobody should be forced to build the same thing twice.)
+
+Each git worktree has its own `.build` folder. A large app needs 0.8 to 1.4 GB
+and 90 to 140 seconds for the first build. If you use many worktrees (for
+example one per AI agent session), disk fills up and every session waits for
+a full build.
+
+`nap` copies the `.build` folder of a finished worktree into a new
+worktree, and makes the copy valid there. The next `swift build` compiles only
+the files that changed.
+
+Status: version 0.1, early. macOS only. See [Limits](#limits).
+
+## Quick start
+
+You need two worktrees whose root paths have **the same length**, for example
+`~/work/wt-a` and `~/work/wt-b`.
+
+```sh
+# 1. Build the first worktree (the donor). `build` adds the file hashing flag
+#    and saves your flags in wt-a/.build/nap.json.
+./bin/nap build ~/work/wt-a                     # or: build ~/work/wt-a -- -debug-info-format none
+
+# 2. Restore the build folder of wt-a into wt-b. The flags come from wt-a.
+./bin/nap restore ~/work/wt-a ~/work/wt-b
+
+# 3. Build in wt-b. Only changed files compile.
+./bin/nap build ~/work/wt-b
+
+# 4. Run tests with the same flags. (Plain `swift test` would use other flags
+#    and compile everything again.)
+./bin/nap test ~/work/wt-b -- --filter MyTests
+
+# 5. Optional: delete the linked binaries to save disk. The next build or test links them again.
+./bin/nap trim ~/work/wt-b
+./bin/nap trim ~/work/wt-a                      # the donor too
+```
+
+All build and test commands in both worktrees must use the same flags,
+because the flags change the compiler command line. `build` and `test` do this
+for you. If you call `swift build` yourself, give the same flags every time
+(see `wt-b/.build/nap.json`).
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved. Adds the file hashing flag. `--no-tests` skips the test targets. |
+| `test ROOT [-- ARGS]` | `swift test` with the saved flags. |
+| `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD. |
+| `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
+| `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
+| `trim ROOT [--dry-run]` | Delete the output files of the link commands. |
+| `status OLD NEW` | Check that OLD is a good donor for NEW (path length, hashing flag, saved flags, commit difference). |
+| `doctor ROOT` | Check that this tool computes the same argument hash as your `swift-driver`. |
+| `gen-options Options.swift OUT.json` | Make a new options table for a newer `swift-driver`. |
+
+## Many worktrees or agent sessions
+
+The saving is largest when the donor and the new worktree are at nearly the
+same commit. So use this routine:
+
+1. **Make one donor worktree and keep it on the latest main branch.** Give
+   its folder a name of at least 8 characters, for example `wt-donor`. Make a
+   normal clone or worktree, then `nap build ~/work/wt-donor`.
+   To update it later, run `nap refresh ~/work/wt-donor`. The donor
+   keeps its path, so this is a normal incremental build and is cheap. Do not
+   build in the donor while someone restores from it.
+2. **Make every new worktree with `new`.**
+   `nap new ~/work/wt-donor my-branch` makes the worktree next to the
+   donor, with a path of the same length (the folder name starts with the
+   branch name and is padded or cut to fit). The new branch starts at the
+   donor's commit, so only your own changes compile again. The command ends
+   with the path of the new worktree.
+3. **Build and test there.** `nap build NEW` and `nap test NEW`.
+4. **Trim idle worktrees and the donor.** `nap trim ROOT` frees the
+   large linked binaries. A build or test links them again in a few seconds.
+5. **Delete the `.build` folder of a worktree that nobody uses.** A restore
+   takes about 10 seconds, and the build after it is much shorter than a
+   clean build.
+
+The files that differ between the donor and the new worktree compile again,
+and so do the files that depend on them. In our tests, a donor that was 86
+files away from the pull request's base made 80% of the objects compile
+again. So refresh the donor before you start a branch.
+
+Even with a perfect donor, the saving depends on what the change touches.
+A change to a type that many files use makes most files compile again (one
+pull request made 73% of the objects compile again with a donor at its exact
+base commit; another made 8%).
+
+Text for an agent session: "Use `nap` for builds (see its README).
+Make your worktree with `nap new DONOR BRANCH`, where DONOR is the
+donor worktree. Work in the path that it prints. Build with
+`nap build PATH` and test with `nap test PATH`. When you
+finish, run `nap trim PATH`."
+
+## Results
+
+Measured with a large open-source Swift app (about 700 source files, debug
+build, tests included). The disk numbers come from a separate APFS volume, so
+other programs cannot disturb them. The "donor" worktree and the new worktree
+are two commits that differ in 7 files.
+
+The test builds used `-debug-info-format none --disable-index-store`. With the
+default flags the same app needs 1.4 GB per build. We did not measure the
+restore with the default flags.
+
+| | Disk | Time |
+|---|---|---|
+| Clean build (what a new worktree costs today) | 758 MiB | 97 s |
+| After `restore` and the build | 335 MiB (56% less) | 23 s |
+| After `restore`, the build and `trim` | 135 MiB (82% less) | 23 s, and 2 s to link again |
+
+Other facts from the same test:
+- All 396 app objects and 287 test objects are identical to a clean build.
+  (We compared them after we set the module hash and the UUID to zero.)
+- The tests of the changed suite pass after `trim`. `swift test` links the
+  binaries again by itself.
+- `trim` alone saves 199 MiB (26%) on any build, also on a clean one.
+- The saving depends on how far a change spreads through the code, not on
+  the number of changed files. A change to a type that many files use makes
+  most files compile again:
+
+| Difference between donor and new worktree | Objects compiled | Disk after `trim` | Saving vs. clean build |
+|---|---|---|---|
+| 7 files | 55 | 135 MiB | 82% |
+| 9 files (a pull request, test by a second user) | 498 | about 310 MiB (estimate) | about 60% |
+| 41 files | 639 | 339 MiB | 55% |
+| 254 files | 681 | 324 MiB | 57% |
+
+  In the 9-file case, the build took 82 s instead of 98 s.
+
+## Limits
+
+- **The root paths must have the same length.** The tool replaces the old path
+  by the new path in binary files, and no offset may move. A symlink does not
+  help: SwiftPM resolves it to the real path. `nap new` solves this for
+  new worktrees: it picks a folder name of the right length.
+- **The donor must be built with `-Xswiftc -enable-incremental-file-hashing`.**
+  With this flag, swift-driver compares file contents when a file time changes.
+  A new worktree always has new file times. `nap build` adds the flag.
+  If you build with plain `swift build`, add it yourself.
+- **Same flags, same toolchain, same machine.** A different flag changes the
+  command line. The tool then leaves that module alone and the compiler
+  builds it in full. This is safe, but there is no speed-up. Use
+  `nap build` and `nap test`: they always use the saved flags.
+- **Only the SwiftPM native build system, debug builds.** Release builds,
+  `xcodebuild` and Xcode projects are not tested.
+- **Same APFS volume.** The clone needs both folders on one volume.
+- **File times.** If you change a file but keep its old file time (for
+  example with `cp -p` or `rsync -t`), swift-driver does not see the change.
+  This is how swift-driver works, with or without this tool.
+- **Options table.** The table comes from the swift-driver source of Swift
+  6.3 and was tested with Xcode 26 (swift-driver 1.148.6). Run `doctor` after
+  a toolchain update.
+
+## Does it work for my project?
+
+Build a worktree with `nap build`, then run this in it:
+
+```sh
+nap doctor ~/work/wt-donor
+```
+
+If it prints `All modules match.`, the tool understands your toolchain and
+your build flags. If a module does not match, `restore` does no harm: it
+leaves that module alone and the compiler builds it in full. Please open an
+issue and add the output of `nap doctor`, `swift --version`,
+`xcodebuild -version` and the contents of `.build/nap.json`.
+
+We tested one app with Xcode 26 and Swift 6.3.3. Projects with plug-ins,
+macros, binary targets or release builds may behave differently.
+
+## Why it is safe
+
+The compiler keeps one hash of its command line in each module's build record
+(`primary.priors`). If the hash is different, it forgets everything and
+builds the module in full.
+
+`restore` computes the hash of the new command line. It writes the new hash
+only if the same command line, moved back to the old root path, has exactly
+the hash that the old build record holds. So the new command line is the old
+one in a new folder. In every other case the record stays as it is. The
+compiler then does the full build of that module. A wrong guess costs time,
+never correctness.
+
+More details are in [docs/design.md](docs/design.md).
+
+## Tests
+
+```sh
+python3 -m unittest discover -s tests -t .      # 57 fast tests, no Swift needed
+python3 tests/run_all.py                         # all 68 tests, with real Swift builds and git (about 55 s)
+```
+
+Python 3.9 or newer, standard library only.
+
+## Licence
+
+Zero-Clause BSD (0BSD): do what you want, see [LICENSE](LICENSE).
+
+One file is not covered: `nap/data/swift-driver-options.json` is
+derived from `Options.swift` of the [swift-driver](https://github.com/swiftlang/swift-driver)
+project and stays under the Apache License 2.0. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+nap is not affiliated with or endorsed by Apple. Swift, Xcode, macOS
+and APFS are trademarks of Apple Inc.

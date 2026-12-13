@@ -1,0 +1,162 @@
+# Design notes
+
+These notes explain why the tool does what it does, and what we tried that
+did not work.
+
+## Why a build folder does not move
+
+A SwiftPM build folder contains the absolute path of its root folder in many
+places: dependency files (`.d`), build records (`.swiftdeps`, `.priors`),
+Clang module files (`.pcm`), SwiftPM's own database (`build.db`) and its
+manifest (`debug.yaml`). The compiler is deterministic. A second build at the
+same path gives the same bytes. So the only hidden input is the root path.
+
+Four things have to be right before the compiler reuses the old work in a
+new folder.
+
+### 1. The paths inside the files
+
+`relocate.py` replaces the old root path by the new one in every file. The
+two paths must have the same length, so no offset moves.
+
+Normal text is easy. Clang module files (`.pcm`) are not. They are LLVM
+bitstreams. A string is stored as one number per character, 6 bits at a
+time ("VBR6"), and it does not start on a byte border. A byte search does
+not find it. So `relocate.py` also searches the first 256 KiB of each `.pcm`
+file as a bit string.
+
+Each `.pcm` file has a 20-byte signature that covers these paths, and the
+files that import it store this signature. We do not change the signatures.
+It is fine: every file in the module graph comes from the same donor build,
+so the signatures still agree. Clang accepts the files (218 of 219 files of
+the test app were reused; the new one is a new module).
+
+Files are patched in place, and only the changed 4 KiB blocks are written.
+After `cp -c` (an APFS clone), the unchanged blocks keep sharing disk space
+with the donor.
+
+### 2. The arguments hash
+
+swift-driver writes one hash of its command line into each module's
+`primary.priors`. If the next run has a different hash, the driver prints
+"Incremental compilation has been disabled, because different arguments were
+passed to the compiler" and compiles every file. The hash contains the root
+path and `-package-name` (SwiftPM sets it from the folder name), so it always
+changes in a new folder.
+
+The formula, from `BuildRecordArguments.computeHash` in swift-driver:
+
+    SHA-256( concat( description(option)
+                     for option in parsed command line
+                     if the option affects an incremental build
+                     and the option is not an input file ) )
+
+`description` is the option's spelling, a space, and the shell-escaped
+argument. A flag is only its spelling. Whether an option "affects an
+incremental build" is a fact about each option. It is stored in the
+swift-driver source (`Options.swift`), and we keep a copy as JSON.
+
+One more fact is not in that code. The `swiftc` program is a front end. It
+starts `swift-driver` with two extra options in front:
+`-Xfrontend -new-driver-path -Xfrontend <path of swift-driver>`. They are part
+of the hash. The open-source hash code does not show them. They are part of
+the command line that the driver receives from `swiftc`. We found them by
+looking at the exact string that the driver hashes. Reading the source and
+trying other formulas did not find them.
+
+When the file `primary.priors` was made with `-enable-incremental-file-hashing`,
+it holds many other 64-digit hex strings (one SHA-256 per source file). So we
+never look for "the" hash by its place. We look for the hash that we computed.
+
+### 3. The real command lines of the new worktree
+
+We need the command line that SwiftPM will use in the new folder, before the
+first build. `swift build --print-manifest-job-graph` plans the build and
+writes `.build/debug.yaml`. It compiles nothing and takes about 3 seconds.
+The manifest holds the full command line of every compile command in a
+`args: [...]` field, exactly as SwiftPM will run it.
+
+We tried to catch the command lines with a `swiftc` wrapper (`SWIFT_EXEC`).
+It does not work: SwiftPM finds its testing plug-in path relative to the
+compiler, so the wrapper changes the command line (`-plugin-path` is missing).
+
+### 4. File times
+
+swift-driver records the file time of every source file. A new worktree has
+new file times, so a normal restore would compile everything ("Scheduling
+changed input"). We could copy the old file times, but then a changed file
+with an old time would be skipped, and the build would use stale code.
+
+The flag `-enable-incremental-file-hashing` solves this. The driver then
+also records a SHA-256 of each source file. When the time changed but the
+hash did not, the input counts as unchanged ("May skip current input
+(identical hash)"). A file that changed is always compiled.
+
+(One case stays open: a changed file with the same file time as the record.
+The driver trusts the time and skips the file. This is how the driver works,
+with or without this tool.)
+
+## The check that makes it safe
+
+For each module, `fix_hashes` computes two hashes:
+
+- `mine`: the hash of the new command line.
+- `theirs`: the hash of the new command line after we move it back to the old
+  root path (root path and `-package-name`).
+
+If the build record holds `theirs`, the new command line is the old one in a
+new folder. We replace `theirs` by `mine`. If it does not, something else
+changed (a flag, a define, a dependency), and we leave the record alone.
+
+A mistake in our options table can only make the two hashes differ from what
+the driver computes. Then the driver sees a different hash in the end and
+builds in full. It cannot make the driver skip something it should compile.
+
+`nap doctor ROOT` checks the table against your toolchain: for every
+module of a finished build, our hash must be in the build record.
+
+## `build.db` is not restored
+
+llbuild keeps a database of command signatures. The signatures contain the
+root path, and we cannot patch them. So llbuild runs every command again on
+the first build. That is cheap: the compile commands start swift-driver, and
+the driver decides per file what to compile. The "Copying" commands copy
+files again.
+
+## Why `trim` works
+
+The linker writes a binary in full, and the layout shifts when a few objects
+change. So a linked binary in a new worktree shares no disk block with the
+donor's binary. In the test app, two binaries were 199 MiB of the 335 MiB
+that a restored worktree needed. Linking both takes 2.2 s. So `trim` deletes
+the output files of all link commands and lets the next build make them
+again.
+
+We expected the "Copying" outputs (resources, a static library) to cost
+about 19 MiB. They cost nothing: SwiftPM copies them as APFS clones.
+
+## Things that do not work
+
+- **A symlink as a stable root.** SwiftPM resolves symlinks, so the build
+  sees the real path again.
+- **`-file-prefix-map` flags.** They make the Clang module cache folder name
+  depend on the root path. The names then change length, and almost no block
+  is shared.
+- **Roots of different length.** Offsets in `.pcm`, `.swiftmodule` and Mach-O
+  files would move.
+- **Copying file times** from the donor. It hides real changes (see above).
+
+## How we measured disk use
+
+`df` on the main volume is useless: other programs write to it at the same
+time. We make a sparse disk image with its own APFS volume, put the worktrees
+on it, and read `df -k` of that volume after each step:
+
+    hdiutil create -size 4g -type SPARSE -fs APFS -volname wtm wtm
+    hdiutil attach wtm.sparseimage        # mounts at /Volumes/wtm
+    ...
+    hdiutil detach /Volumes/wtm
+
+A clone of a 770 MiB build folder cost 1.2 MiB. Patching the root path cost
+87 MiB right after the patch. After the first build, some patched files are
+written again, and the total is 335 MiB.
