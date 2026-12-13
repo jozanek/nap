@@ -1,0 +1,112 @@
+"""`fix_hashes` on a made-up build folder (no Swift needed)."""
+import json
+import os
+import tempfile
+import unittest
+
+from nap import argshash, restore
+from nap.options import Table
+
+from .util import copy, read, write
+
+TABLE = Table()
+SWIFTC = "/t/usr/bin/swiftc"
+
+
+def make_root(base, name, extra=()):
+    root = os.path.join(base, name)
+    build = os.path.join(root, ".build", "debug", "M.build")
+    os.makedirs(build)
+    args = [
+        "-module-name", "M",
+        "-output-file-map", build + "/output-file-map.json",
+        "-incremental", "-c", "@" + build + "/sources",
+        "-I", root + "/.build/debug/Modules",
+        "-package-name", argshash.package_name(root),
+        "-enable-incremental-file-hashing",
+    ] + list(extra)
+    write(os.path.join(root, ".build", "debug.yaml"),
+          'commands:\n  "C.M":\n    tool: shell\n    args: %s\n' % json.dumps([SWIFTC] + args), "w")
+    return root, args
+
+
+def priors_of(root):
+    return os.path.join(root, ".build", "debug", "M.build", "primary.priors")
+
+
+def write_priors(root, args):
+    """A build record: some bytes, a file hash, and the arguments hash."""
+    h = argshash.compute_hash(TABLE, args, argshash.swift_driver_path(SWIFTC))
+    write(priors_of(root), b"DDEP\x00" + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
+    return h
+
+
+class FixHashes(unittest.TestCase):
+    def setUp(self):
+        self.base = os.path.realpath(tempfile.mkdtemp())
+
+    def clone_record(self, old, new):
+        """What `restore` does: NEW gets a copy of OLD's build record."""
+        copy(priors_of(old), priors_of(new))
+
+    def test_same_command_line_in_a_new_folder_is_patched(self):
+        old, old_args = make_root(self.base, "wt-a")
+        new, new_args = make_root(self.base, "wt-b")
+        old_hash = write_priors(old, old_args)
+        self.clone_record(old, new)
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
+        new_hash = argshash.compute_hash(TABLE, new_args, argshash.swift_driver_path(SWIFTC))
+        data = read(priors_of(new))
+        self.assertEqual(data.count(new_hash.encode()), 1)
+        self.assertEqual(data.count(old_hash.encode()), 0)
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "already right")])
+
+    def test_dry_run_changes_nothing(self):
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b")
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        before = read(priors_of(new))
+        self.assertEqual(restore.fix_hashes(old, new, TABLE, dry_run=True), [("M", "patched")])
+        self.assertEqual(read(priors_of(new)), before)
+
+    def test_a_changed_flag_leaves_the_record_alone(self):
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b", extra=["-DEXTRA"])
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        before = read(priors_of(new))
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "command line changed")])
+        self.assertEqual(read(priors_of(new)), before)
+
+    def test_unknown_option_is_reported(self):
+        old, _ = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b", extra=["-no-such-option-xyz"])
+        write(priors_of(new), b"x")
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "unknown option")])
+
+    def test_missing_record(self):
+        old, _ = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b")
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "no build record")])
+
+
+class Checks(unittest.TestCase):
+    def test_different_length_is_refused(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, _ = make_root(base, "wt-a")
+        new = os.path.join(base, "wt-bb")
+        os.makedirs(new)
+        with self.assertRaises(restore.RestoreError):
+            restore.restore(old, new, ["-Xswiftc", "-DX"])
+
+    def test_old_build_without_the_hashing_flag_is_a_problem(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, _ = make_root(base, "wt-a")
+        path = os.path.join(old, ".build", "debug.yaml")
+        write(path, read(path, "r").replace("-enable-incremental-file-hashing", "-Onone"), "w")
+        self.assertTrue(restore.check_old_build(old))
+
+
+if __name__ == "__main__":
+    unittest.main()

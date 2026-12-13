@@ -1,0 +1,147 @@
+"""Restore a SwiftPM build folder from another worktree.
+
+Steps:
+1. Clone OLD/.build to NEW/.build (APFS copy-on-write, no disk space).
+2. Replace the old root path by the new root path inside the clone.
+3. Let SwiftPM plan the build in NEW (it compiles nothing). This writes the
+   manifest with the real command lines of NEW.
+4. Fix the arguments hash in every module's build record (`fix_hashes`).
+
+Then a normal `swift build` with the same flags compiles only what changed.
+"""
+import os
+import shutil
+import subprocess
+
+from . import argshash, flags as flags_mod, manifest, relocate
+from .flags import HASHING_FLAG
+from .options import Table
+
+
+class RestoreError(Exception):
+    pass
+
+
+def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
+    """Put the right arguments hash into the build records of NEW.
+
+    For each Swift module, the hash of NEW's command line is the one we want.
+    We write it only if the same command line, moved back to OLD, has the hash
+    that OLD's build record holds. Then NEW's command line is OLD's command
+    line in a new folder, and OLD's build record is valid for NEW.
+    Otherwise the command line changed, and we leave the record alone. The
+    compiler then builds that module again. This is slow but correct.
+
+    Returns a list of (module, status). Status is one of "patched",
+    "already right", "command line changed", "no build record", "unknown option".
+    """
+    table = table or Table()
+    result = []
+    for argv in manifest.compile_commands(manifest.manifest_path(new, configuration)):
+        swiftc, args = argv[0], argv[1:]
+        module = manifest.module_name(args)
+        priors = manifest.priors_path(args)
+        if priors is None or not os.path.exists(priors):
+            result.append((module, "no build record"))
+            continue
+        driver = argshash.swift_driver_path(swiftc)
+        try:
+            mine = argshash.compute_hash(table, args, driver)
+            theirs = argshash.compute_hash(table, argshash.move_args(args, new, old), driver)
+        except argshash.ParseError:
+            result.append((module, "unknown option"))
+            continue
+        with open(priors, "rb") as f:
+            data = f.read()
+        if data.count(mine.encode()) == 1:
+            result.append((module, "already right"))
+        elif data.count(theirs.encode()) != 1:
+            result.append((module, "command line changed"))
+        else:
+            if not dry_run:
+                st = os.stat(priors)
+                with open(priors, "wb") as f:
+                    f.write(data.replace(theirs.encode(), mine.encode()))
+                os.utime(priors, ns=(st.st_atime_ns, st.st_mtime_ns))
+            result.append((module, "patched"))
+    return result
+
+
+def check_old_build(old, configuration="debug"):
+    """Return the problems that make OLD a bad source for a restore."""
+    problems = []
+    path = manifest.manifest_path(old, configuration)
+    if not os.path.exists(path):
+        return ["%s does not exist. Build OLD first." % path]
+    commands = list(manifest.compile_commands(path))
+    if not commands:
+        problems.append("no Swift compile commands in the manifest")
+    if any(HASHING_FLAG not in c for c in commands):
+        problems.append(
+            "OLD was built without %s. Every changed file time would look like a change." % HASHING_FLAG
+        )
+    return problems
+
+
+def restore(old, new, raw_flags=None, build_tests=True, force=False, configuration="debug", log=print):
+    """Restore NEW/.build from OLD/.build.
+
+    `raw_flags` are the `swift build` flags of the old build. If they are None,
+    the flags that `nap build` saved in OLD are used.
+    """
+    old, new = os.path.realpath(old), os.path.realpath(new)
+    if raw_flags:
+        # The donor has the hashing flag (we check it below), so NEW must have it too.
+        args = flags_mod.ensure_hashing(flags_mod.split_flags(raw_flags))
+    else:
+        saved = flags_mod.load(old)
+        if saved is None:
+            raise RestoreError(
+                "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
+                % (old, old)
+            )
+        build_tests, args = saved
+    if old == new:
+        raise RestoreError("OLD and NEW are the same folder")
+    if len(old) != len(new):
+        raise RestoreError(
+            "the root paths differ in length (%d and %d). Both must have the same length." % (len(old), len(new))
+        )
+    if not os.path.isdir(os.path.join(old, ".build")):
+        raise RestoreError("%s/.build does not exist" % old)
+    if not os.path.isdir(new):
+        raise RestoreError("%s is not a folder" % new)
+    if os.path.exists(os.path.join(new, ".build")):
+        raise RestoreError("%s/.build exists already" % new)
+    problems = check_old_build(old, configuration)
+    if problems and not force:
+        raise RestoreError("\n".join(problems) + "\nUse --force to go on.")
+    for p in problems:
+        log("warning: " + p)
+    if os.stat(old).st_dev != os.stat(new).st_dev:
+        log("warning: the two folders are on different volumes. The clone will use disk space.")
+
+    clone = os.path.join(new, ".build")
+    log("1. clone .build")
+    subprocess.run(["cp", "-cpR", os.path.join(old, ".build"), clone], check=True)
+    try:
+        log("2. replace the root path")
+        stats = relocate.relocate(clone, old, new)
+        log("   %(patched)d of %(files)d files patched" % stats)
+        log("3. plan the build")
+        subprocess.run(
+            ["swift", "build", "--package-path", new, "--print-manifest-job-graph"]
+            + (["--build-tests"] if build_tests else [])
+            + args,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        log("4. fix the arguments hashes")
+        result = fix_hashes(old, new, configuration=configuration)
+        flags_mod.save(new, build_tests, args)
+    except BaseException:
+        shutil.rmtree(clone, ignore_errors=True)
+        raise
+    for module, status in result:
+        log("   %-28s %s" % (module, status))
+    return result
