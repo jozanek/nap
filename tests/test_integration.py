@@ -1,0 +1,223 @@
+"""End-to-end test with a tiny Swift package and the real Swift toolchain.
+
+It builds one folder, restores a second folder from it, and reads swift-driver's
+own remarks to see what the compiler did. It takes about 40 seconds.
+
+Run it with:  python3 tests/run_all.py
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+from nap import doctor, flags, restore, swift, trim
+
+SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
+
+PACKAGE = """// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(
+    name: "Tiny",
+    targets: [
+        .target(name: "Tiny"),
+        .executableTarget(name: "tiny-cli", dependencies: ["Tiny"]),
+        .testTarget(name: "TinyTests", dependencies: ["Tiny"]),
+    ]
+)
+"""
+FILES = {
+    "Package.swift": PACKAGE,
+    "Sources/Tiny/A.swift": "public func a() -> Int { 1 }\n",
+    "Sources/Tiny/B.swift": "public func b() -> Int { 2 }\n",
+    "Sources/tiny-cli/main.swift": "import Tiny\nprint(a() + b())\n",
+    "Tests/TinyTests/TinyTests.swift": (
+        "import XCTest\n@testable import Tiny\n"
+        "final class TinyTests: XCTestCase {\n    func testA() { XCTAssertEqual(a(), 1) }\n}\n"
+    ),
+}
+# These flags show swift-driver's remarks. They do not change the compiler command line.
+VERBOSE = ["-Xswiftc", "-v", "-Xswiftc", "-driver-show-incremental"]
+
+
+def write_package(root, overrides=None):
+    for name, text in dict(FILES, **(overrides or {})).items():
+        path = os.path.join(root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+
+def build(root, extra=()):
+    r = swift.build(root, capture=True, extra=extra)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout + r.stderr
+
+
+def run_tool(root):
+    return subprocess.run([os.path.join(root, ".build", "debug", "tiny-cli")], capture_output=True, text=True).stdout.strip()
+
+
+def quiet(*_):
+    pass
+
+
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class EndToEnd(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.a = os.path.join(cls.base, "wt-a")
+        write_package(cls.a)
+        build(cls.a)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def new_root(self, name, overrides=None):
+        root = os.path.join(self.base, name)
+        write_package(root, overrides)
+        return root
+
+    def test_build_saves_the_flags_and_adds_the_hashing_flag(self):
+        build_tests, args = flags.load(self.a)
+        self.assertTrue(build_tests)
+        self.assertIn(flags.HASHING_FLAG, args)
+
+    def test_doctor_matches_every_module(self):
+        result = doctor.doctor(self.a)
+        self.assertTrue(result)
+        self.assertEqual({status for _, status in result}, {"match"})
+
+    def test_restore_without_flags_skips_unchanged_files_and_builds_changed_ones(self):
+        b = self.new_root("wt-b", {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
+        result = restore.restore(self.a, b, log=quiet)  # the flags come from wt-a
+        self.assertEqual({s for _, s in result}, {"patched"})
+        self.assertEqual(flags.load(b), flags.load(self.a))
+        out = build(b, VERBOSE)
+        self.assertNotIn("different arguments", out)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
+        self.assertRegex(out, r"Scheduling changed input.*B\.swift")
+        self.assertEqual(run_tool(b), "4")  # 1 + 3: the new code is in the binary
+
+    def test_explicit_flags_get_the_hashing_flag_too(self):
+        g = self.new_root("wt-g")
+        # `-v` does not change the compiler hash, so only the hashing flag decides.
+        result = restore.restore(self.a, g, ["-Xswiftc", "-v"], log=quiet)
+        self.assertEqual({s for _, s in result}, {"patched"})
+        self.assertIn(flags.HASHING_FLAG, flags.load(g)[1])
+
+    def test_swift_test_uses_the_saved_flags_and_does_not_compile_again(self):
+        b = self.new_root("wt-t")
+        restore.restore(self.a, b, log=quiet)
+        build(b)
+        r = swift.test(b, ["--filter", "TinyTests"], capture=True)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn("Compiling Tiny", out)
+
+    def test_changed_flag_means_full_rebuild_and_correct_result(self):
+        c = self.new_root("wt-c")
+        _, saved = flags.load(self.a)
+        result = restore.restore(self.a, c, saved + ["-Xswiftc", "-DEXTRA"], log=quiet)
+        self.assertEqual({s for _, s in result}, {"command line changed"})
+        out = build(c, VERBOSE)
+        self.assertIn("different arguments", out)
+        self.assertEqual(run_tool(c), "3")
+
+    def test_trim_deletes_the_binary_and_the_build_makes_it_again(self):
+        d = self.new_root("wt-d")
+        restore.restore(self.a, d, log=quiet)
+        build(d)
+        binary = os.path.join(d, ".build", "debug", "tiny-cli")
+        self.assertTrue(os.path.exists(binary))
+        removed = trim.trim(d)
+        # `.build/debug` is a link to `.build/<triple>/debug`; the manifest uses the real path.
+        self.assertIn(os.path.realpath(binary), [os.path.realpath(p) for p, _ in removed])
+        self.assertFalse(os.path.exists(binary))
+        build(d)
+        self.assertEqual(run_tool(d), "3")
+
+    def test_restore_refuses_a_path_of_another_length(self):
+        e = os.path.join(self.base, "wt-eee")
+        write_package(e)
+        with self.assertRaises(restore.RestoreError):
+            restore.restore(self.a, e, log=quiet)
+
+
+def git(folder, *args):
+    r = subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(args),
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout.strip()
+
+
+@unittest.skipUnless(SLOW and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift and git)")
+class DonorWorkflow(unittest.TestCase):
+    """A donor on `main` with a remote: `new` and `refresh`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.remote = os.path.join(cls.base, "origin.git")
+        subprocess.run(["git", "init", "--bare", "-b", "main", cls.remote], capture_output=True, check=True)
+        cls.donor = os.path.join(cls.base, "wt-donor")
+        subprocess.run(["git", "init", "-b", "main", cls.donor], capture_output=True, check=True)
+        write_package(cls.donor)
+        with open(os.path.join(cls.donor, ".gitignore"), "w") as f:
+            f.write(".build/\n")
+        git(cls.donor, "add", ".")
+        git(cls.donor, "commit", "-m", "first")
+        git(cls.donor, "remote", "add", "origin", cls.remote)
+        git(cls.donor, "push", "origin", "main")
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def test_new_makes_a_worktree_of_the_right_length_with_a_valid_build(self):
+        from nap import worktree
+
+        path = worktree.new_worktree(self.donor, "feature/login", log=quiet)
+        self.assertEqual(len(path), len(self.donor))
+        self.assertEqual(git(path, "rev-parse", "--abbrev-ref", "HEAD"), "feature/login")
+        self.assertEqual(git(path, "rev-parse", "HEAD"), git(self.donor, "rev-parse", "HEAD"))
+        self.assertEqual({s for _, s in doctor.doctor(path)}, {"match"})
+        out = build(path, VERBOSE)
+        self.assertNotIn("different arguments", out)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
+        self.assertNotRegex(out, r"Scheduling changed input.*A\.swift")
+
+    def test_refresh_moves_the_donor_to_the_latest_main_and_builds(self):
+        from nap import worktree
+
+        other = os.path.join(self.base, "other")
+        subprocess.run(["git", "clone", self.remote, other], capture_output=True, check=True)
+        with open(os.path.join(other, "Sources/Tiny/B.swift"), "w") as f:
+            f.write("public func b() -> Int { 5 }\n")
+        git(other, "commit", "-am", "change b")
+        git(other, "push", "origin", "main")
+        self.assertEqual(worktree.refresh(self.donor, log=quiet), 0)
+        self.assertEqual(git(self.donor, "rev-parse", "HEAD"), git(other, "rev-parse", "HEAD"))
+        self.assertEqual(run_tool(self.donor), "6")  # 1 + 5
+
+    def test_refresh_refuses_a_dirty_donor(self):
+        from nap import worktree
+
+        path = os.path.join(self.donor, "Sources/Tiny/A.swift")
+        with open(path) as f:
+            text = f.read()
+        with open(path, "w") as f:
+            f.write(text + "// local change\n")
+        try:
+            with self.assertRaises(worktree.WorktreeError):
+                worktree.refresh(self.donor, log=quiet)
+        finally:
+            git(self.donor, "checkout", "--", "Sources/Tiny/A.swift")
+
+
+if __name__ == "__main__":
+    unittest.main()
