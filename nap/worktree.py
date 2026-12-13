@@ -1,0 +1,105 @@
+"""Keep a donor worktree fresh, and make new worktrees from it.
+
+`refresh`: move the donor to the latest commit of the main branch and build it.
+The donor keeps its path, so this is a normal incremental build.
+
+`new`: make a git worktree for a branch, with a path that has the same length
+as the donor path, and restore the donor's build into it. The new branch
+starts at the commit of the donor, so only the branch's own changes will
+compile.
+"""
+import hashlib
+import os
+import re
+import subprocess
+
+from . import flags as flags_mod, restore as restore_mod, swift
+
+MIN_NAME = 8
+
+
+class WorktreeError(Exception):
+    pass
+
+
+def git(folder, *args):
+    r = subprocess.run(["git", "-C", folder] + list(args), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise WorktreeError("git %s failed: %s" % (" ".join(args), (r.stderr or r.stdout).strip()))
+    return r.stdout.strip()
+
+
+def fit_name(branch, length):
+    """A folder name for BRANCH that is exactly `length` characters long.
+
+    The name starts with the branch name (with `/` and other odd characters
+    replaced by `-`). If the branch name is too short, we add part of its hash.
+    If it is too long, we cut it and add 6 characters of its hash.
+    """
+    if length < MIN_NAME:
+        raise WorktreeError(
+            "the folder name of the donor has only %d characters. Use at least %d, for example `wt-donor`."
+            % (length, MIN_NAME)
+        )
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.") or "wt"
+    digest = hashlib.sha256(branch.encode("utf-8")).hexdigest()
+    if len(slug) == length:
+        return slug
+    if len(slug) < length:
+        name = slug + ("-" if length - len(slug) > 1 else "")
+    else:
+        name = slug[: length - 7].rstrip("-.") + "-"
+        name += digest[:6]
+    i = 0
+    while len(name) < length:
+        name += digest[i % len(digest)]
+        i += 1
+    return name
+
+
+def _dirty(folder):
+    return git(folder, "status", "--porcelain", "--untracked-files=no")
+
+
+def refresh(donor, remote="origin", branch="main", log=print, build=True):
+    """Move DONOR to the latest REMOTE/BRANCH and build it. Return the build's exit code."""
+    donor = os.path.realpath(donor)
+    if _dirty(donor):
+        raise WorktreeError("%s has uncommitted changes. A donor must stay clean." % donor)
+    log("fetch %s %s" % (remote, branch))
+    git(donor, "fetch", remote, branch)
+    # A branch can be checked out in one worktree only, so the donor stays detached.
+    git(donor, "checkout", "--detach", "%s/%s" % (remote, branch))
+    log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
+    if not build:
+        return 0
+    return swift.build(donor).returncode
+
+
+def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
+    """Make a worktree for BRANCH and restore the donor's build into it. Return its path."""
+    donor = os.path.realpath(donor)
+    parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
+    if flags_mod.load(donor) is None:
+        raise WorktreeError(
+            "%s has no saved flags. Build it with `nap build %s` first." % (donor, donor)
+        )
+    problems = restore_mod.check_old_build(donor)
+    if problems and not force:
+        raise WorktreeError("\n".join(problems) + "\nUse --force to go on.")
+    name = fit_name(branch, len(donor) - len(parent) - 1)
+    path = os.path.join(parent, name)
+    if os.path.exists(path):
+        raise WorktreeError("%s exists already" % path)
+    exists = subprocess.run(
+        ["git", "-C", donor, "show-ref", "--verify", "--quiet", "refs/heads/" + branch]
+    ).returncode == 0
+    if exists:
+        log("branch %s exists; check it out in %s" % (branch, path))
+        git(donor, "worktree", "add", path, branch)
+    else:
+        start = base or git(donor, "rev-parse", "HEAD")
+        log("new branch %s at %s in %s" % (branch, start[:10], path))
+        git(donor, "worktree", "add", "-b", branch, path, start)
+    restore_mod.restore(donor, path, force=force, log=log)
+    return path
