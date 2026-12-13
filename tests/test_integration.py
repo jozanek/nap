@@ -15,6 +15,8 @@ import unittest
 from nap import doctor, flags, restore, swift, trim
 
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
+# nap needs a swift-driver that knows -enable-incremental-file-hashing (Swift 6.3, Xcode 26).
+HASHING = bool(SLOW) and swift.supports_hashing()
 
 PACKAGE = """// swift-tools-version: 5.9
 import PackageDescription
@@ -63,7 +65,7 @@ def quiet(*_):
     pass
 
 
-@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+@unittest.skipUnless(SLOW and HASHING, "set NAP_SLOW=1 (needs macOS and Swift 6.3 or newer)")
 class EndToEnd(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -154,7 +156,29 @@ def git(folder, *args):
     return r.stdout.strip()
 
 
-@unittest.skipUnless(SLOW and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift and git)")
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class AnyToolchain(unittest.TestCase):
+    """What must hold with every Swift version that nap meets."""
+
+    def test_the_hash_formula_matches_a_plain_build(self):
+        # A plain build has no hashing flag. The arguments hash does not depend on it.
+        base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        root = os.path.join(base, "wt-p")
+        write_package(root)
+        r = subprocess.run(["swift", "build", "--package-path", root, "--build-tests"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        result = doctor.doctor(root)
+        self.assertTrue(result)
+        self.assertEqual({status for _, status in result}, {"match"}, result)
+
+    @unittest.skipIf(HASHING, "this toolchain knows the flag")
+    def test_build_says_what_is_missing_on_an_older_toolchain(self):
+        with self.assertRaises(swift.UnsupportedToolchain):
+            swift.build(tempfile.mkdtemp())
+
+
+@unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
 class DonorWorkflow(unittest.TestCase):
     """A donor on `main` with a remote: `new` and `refresh`."""
 
