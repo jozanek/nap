@@ -1,0 +1,72 @@
+"""Read the SwiftPM build manifest, `.build/debug.yaml` (or `release.yaml`).
+
+SwiftPM writes this file for llbuild. Every compile and link command is in it
+with its full command line, exactly as SwiftPM will run it. That is what we
+need to compute the arguments hash.
+
+`swift build --print-manifest-job-graph` writes a new manifest and builds
+nothing. We use it to get the command lines of a worktree before its first build.
+"""
+import json
+import os
+import re
+
+_COMMAND = re.compile(r'^  "(?P<name>[^"]+)":\s*$')
+_FIELD = re.compile(r"^    (?P<key>[A-Za-z][\w-]*): (?P<value>.*?)\s*$")
+_JSON_FIELDS = ("inputs", "outputs", "args", "description")
+
+
+def manifest_path(root, configuration="debug"):
+    return os.path.join(root, ".build", configuration + ".yaml")
+
+
+def read_commands(path):
+    """Return the commands of a manifest as a list of dicts."""
+    commands = []
+    current = None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            m = _COMMAND.match(line)
+            if m:
+                current = {"name": m.group("name")}
+                commands.append(current)
+                continue
+            m = _FIELD.match(line)
+            if m and current is not None:
+                key, value = m.group("key"), m.group("value")
+                if key in _JSON_FIELDS:
+                    try:
+                        value = json.loads(value)
+                    except ValueError:
+                        continue
+                current[key] = value
+    return commands
+
+
+def compile_commands(path):
+    """The command lines (a list of strings, program first) of the Swift module compiles."""
+    for c in read_commands(path):
+        argv = c.get("args")
+        if argv and "-module-name" in argv and "-output-file-map" in argv and "-incremental" in argv:
+            yield argv
+
+
+def link_outputs(path):
+    """The files that the link commands write."""
+    files = []
+    for c in read_commands(path):
+        if str(c.get("description", "")).startswith("Linking "):
+            files.extend(o for o in c.get("outputs", []) if not o.startswith("<"))
+    return files
+
+
+def module_name(args):
+    return args[args.index("-module-name") + 1]
+
+
+def priors_path(args):
+    """The build record of a module sits next to its output file map."""
+    for i, a in enumerate(args):
+        if a == "-output-file-map":
+            return os.path.join(os.path.dirname(args[i + 1]), "primary.priors")
+    return None
