@@ -142,6 +142,28 @@ class EndToEnd(unittest.TestCase):
         build(d)
         self.assertEqual(run_tool(d), "3")
 
+    def plain_donor(self, name):
+        """A donor that was built with plain `swift build`, so it has no saved flags."""
+        root = self.new_root(name)
+        r = subprocess.run(["swift", "build", "--package-path", root, "--build-tests",
+                            "-Xswiftc", "-enable-incremental-file-hashing"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIsNone(flags.load(root))
+        return root
+
+    def test_flags_that_match_are_saved_in_a_donor_that_has_none(self):
+        donor = self.plain_donor("wt-h")
+        new = self.new_root("wt-i")
+        result = restore.restore(donor, new, ["-Xswiftc", "-enable-incremental-file-hashing"], log=quiet)
+        self.assertEqual({s for _, s in result}, {"patched"})
+        self.assertEqual(flags.load(donor), flags.load(new))  # the donor was adopted
+
+    def test_flags_that_do_not_match_are_not_saved_in_the_donor(self):
+        donor = self.plain_donor("wt-j")
+        new = self.new_root("wt-k")
+        restore.restore(donor, new, ["-Xswiftc", "-DEXTRA"], log=quiet)
+        self.assertIsNone(flags.load(donor))
+
     def test_restore_refuses_a_path_of_another_length(self):
         e = os.path.join(self.base, "wt-eee")
         write_package(e)

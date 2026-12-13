@@ -144,4 +144,9 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         raise
     for module, status in result:
         log("   %-28s %s" % (module, status))
+    # If the donor has no saved flags and every module matched, the flags that
+    # we got are proven to be the flags of the donor build. Save them there too.
+    if raw_flags and flags_mod.load(old) is None and result and all(s == "patched" for _, s in result):
+        flags_mod.save(old, build_tests, args)
+        log("   the flags are right: saved them in %s too" % old)
     return result

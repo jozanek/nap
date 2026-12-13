@@ -54,7 +54,7 @@ for you. If you call `swift build` yourself, give the same flags every time
 |---|---|
 | `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved. Adds the file hashing flag. `--no-tests` skips the test targets. |
 | `test ROOT [-- ARGS]` | `swift test` with the saved flags. |
-| `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD. |
+| `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD. If OLD has none (it was built with plain `swift build`), give them after `--`. If every module matches, the flags are proven right, and `nap` saves them in OLD too. |
 | `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
 | `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
 | `trim ROOT [--dry-run]` | Delete the output files of the link commands. |
@@ -201,7 +201,7 @@ More details are in [docs/design.md](docs/design.md).
 
 ```sh
 python3 -m unittest discover -s tests -t .      # 57 fast tests, no Swift needed
-python3 tests/run_all.py                         # all 68 tests, with real Swift builds and git (about 55 s)
+python3 tests/run_all.py                         # all 70 tests, with real Swift builds and git (about 2 min)
 ```
 
 Python 3.9 or newer, standard library only.
