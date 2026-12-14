@@ -194,10 +194,26 @@ class AnyToolchain(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual({status for _, status in result}, {"match"}, result)
 
-    @unittest.skipIf(HASHING, "this toolchain knows the flag")
-    def test_build_says_what_is_missing_on_an_older_toolchain(self):
-        with self.assertRaises(swift.UnsupportedToolchain):
-            swift.build(tempfile.mkdtemp())
+    def test_restore_without_file_hashing_skips_unchanged_files_and_builds_changed_ones(self):
+        # The way for toolchains before Swift 6.3: copy the file times of unchanged files.
+        base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
+        write_package(a)
+        r = swift.build(a, capture=True, hashing=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn(flags.HASHING_FLAG, flags.load(a)[1])
+        # b is written later, so all its files have new file times, like a fresh git checkout
+        write_package(b, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
+        result = restore.restore(a, b, hashing=False, log=quiet)
+        self.assertEqual({s for _, s in result}, {"patched"})
+        r = swift.build(b, capture=True, extra=VERBOSE, hashing=False)
+        out = r.stdout + r.stderr
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn("different arguments", out)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
+        self.assertRegex(out, r"Scheduling changed input.*B\.swift")
+        self.assertEqual(run_tool(b), "4")  # 1 + 3: the changed file is in the binary
 
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")

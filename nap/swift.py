@@ -10,15 +10,12 @@ class NoFlagsError(Exception):
     pass
 
 
-class UnsupportedToolchain(Exception):
-    pass
-
-
 def supports_hashing():
     """Does the installed swift-driver know `-enable-incremental-file-hashing`?
 
     The flag is new. Swift 6.1 (Xcode 16.4) does not know it; Swift 6.3 (Xcode 26) does.
     We type-check an empty file with it. No SDK is needed (`-parse-stdlib`).
+    Without the flag, `restore` copies file times from the donor instead (`filetimes`).
     """
     with tempfile.TemporaryDirectory() as tmp:
         source = os.path.join(tmp, "empty.swift")
@@ -31,14 +28,6 @@ def supports_hashing():
     return r.returncode == 0
 
 
-def require_hashing():
-    if not supports_hashing():
-        raise UnsupportedToolchain(
-            "your swift-driver does not know %s (it needs Swift 6.3 or newer, Xcode 26 or newer). "
-            "nap cannot restore builds with this toolchain yet." % flags_mod.HASHING_FLAG
-        )
-
-
 def build_command(root, args, build_tests=True):
     return ["swift", "build", "--package-path", root] + (["--build-tests"] if build_tests else []) + list(args)
 
@@ -47,23 +36,26 @@ def test_command(root, args, extra=()):
     return ["swift", "test", "--package-path", root] + list(args) + list(extra)
 
 
-def build(root, raw_flags=None, build_tests=True, capture=False, extra=()):
+def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashing=None):
     """Build ROOT. Flags given by the caller are saved; otherwise the saved flags are used.
 
-    The file hashing flag is always added, because a restore needs it.
+    If the toolchain knows the file hashing flag, it is always added, because a
+    restore needs it. `hashing=False` leaves it out (older toolchains do this by themselves).
     `extra` flags are used for this run only (for example `-Xswiftc -v`); they must
     not change the compiler command line, or the next build will compile in full.
     Returns the finished process.
     """
-    require_hashing()
+    use_hashing = supports_hashing() if hashing is None else hashing
     if raw_flags:
-        args = flags_mod.ensure_hashing(flags_mod.split_flags(raw_flags))
+        args = flags_mod.split_flags(raw_flags)
+        if use_hashing:
+            args = flags_mod.ensure_hashing(args)
     else:
         saved = flags_mod.load(root)
         if saved:
             build_tests, args = saved
         else:
-            args = flags_mod.ensure_hashing([])
+            args = flags_mod.ensure_hashing([]) if use_hashing else []
     flags_mod.save(root, build_tests, args)
     return subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
 
