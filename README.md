@@ -25,7 +25,7 @@ You need two worktrees whose root paths have **the same length**, for example
 
 ```sh
 # 1. Build the first worktree (the donor). `build` adds the file hashing flag
-#    and saves your flags in wt-a/.build/nap.json.
+#    (on Swift 6.3 and newer) and saves your flags in wt-a/.build/nap.json.
 ./bin/nap build ~/work/wt-a                     # or: build ~/work/wt-a -- -debug-info-format none
 
 # 2. Restore the build folder of wt-a into wt-b. The flags come from wt-a.
@@ -140,17 +140,20 @@ Other facts from the same test:
 
 ## Limits
 
-- **Swift 6.3 or newer (Xcode 26).** `nap` needs the swift-driver flag
-  `-enable-incremental-file-hashing`. Swift 6.1 (Xcode 16.4) does not know it,
-  and `nap build` says so and stops. Older toolchains are not supported yet.
+- **Two ways to handle file times, chosen by your toolchain.** A new worktree
+  has new file times, and swift-driver would compile every file again.
+  On Swift 6.3 and newer (Xcode 26), `nap` uses the driver flag
+  `-enable-incremental-file-hashing`: the driver compares file contents.
+  On older toolchains (Xcode 16 and Swift 6.1 are tested in CI), `nap` copies
+  the file time from the donor to every source file that has the same bytes.
+  Changed files keep their own time, so they always compile. The copy reads
+  all source files of both worktrees once (a second for 50 MB).
 - **The root paths must have the same length.** The tool replaces the old path
   by the new path in binary files, and no offset may move. A symlink does not
   help: SwiftPM resolves it to the real path. `nap new` solves this for
   new worktrees: it picks a folder name of the right length.
-- **The donor must be built with `-Xswiftc -enable-incremental-file-hashing`.**
-  With this flag, swift-driver compares file contents when a file time changes.
-  A new worktree always has new file times. `nap build` adds the flag.
-  If you build with plain `swift build`, add it yourself.
+- **On Swift 6.3 and newer, the donor must be built with `-Xswiftc -enable-incremental-file-hashing`.**
+  `nap build` adds the flag. If you build with plain `swift build`, add it yourself.
 - **Same flags, same toolchain, same machine.** A different flag changes the
   command line. The tool then leaves that module alone and the compiler
   builds it in full. This is safe, but there is no speed-up. Use
@@ -179,7 +182,8 @@ leaves that module alone and the compiler builds it in full. Please open an
 issue and add the output of `nap doctor`, `swift --version`,
 `xcodebuild -version` and the contents of `.build/nap.json`.
 
-We tested one app with Xcode 26 and Swift 6.3.3. Projects with plug-ins,
+We tested one app with Xcode 26 and Swift 6.3.3, and a small package on
+Xcode 16.4 (Swift 6.1.2) in CI. Projects with plug-ins,
 macros, binary targets or release builds may behave differently.
 
 ## Why it is safe
@@ -200,8 +204,8 @@ More details are in [docs/design.md](docs/design.md).
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -t .      # 57 fast tests, no Swift needed
-python3 tests/run_all.py                         # all 70 tests, with real Swift builds and git (about 2 min)
+python3 -m unittest discover -s tests -t .      # 64 fast tests, no Swift needed
+python3 tests/run_all.py                         # all 79 tests, with real Swift builds and git (about 2 min)
 ```
 
 Python 3.9 or newer, standard library only.
