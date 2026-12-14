@@ -84,17 +84,32 @@ compiler, so the wrapper changes the command line (`-plugin-path` is missing).
 
 swift-driver records the file time of every source file. A new worktree has
 new file times, so a normal restore would compile everything ("Scheduling
-changed input"). We could copy the old file times, but then a changed file
-with an old time would be skipped, and the build would use stale code.
+changed input"). There are two ways out. `nap` picks one by asking the
+toolchain.
 
-The flag `-enable-incremental-file-hashing` solves this. The driver then
-also records a SHA-256 of each source file. When the time changed but the
-hash did not, the input counts as unchanged ("May skip current input
-(identical hash)"). A file that changed is always compiled.
+**With file hashing (Swift 6.3 and newer).** The flag
+`-enable-incremental-file-hashing` makes the driver also record a SHA-256 of
+each source file. When the time changed but the hash did not, the input counts
+as unchanged ("May skip current input (identical hash)"). A file that changed
+is always compiled.
 
-(One case stays open: a changed file with the same file time as the record.
-The driver trusts the time and skips the file. This is how the driver works,
-with or without this tool.)
+**Without it (Swift 6.1 and 6.2; Xcode 16 is tested in CI).** `filetimes.sync`
+gives each source file of the new worktree the file time of the donor's file,
+but only if the two files have the same bytes. A file with other bytes keeps
+its own time. That time is not the recorded one, so the driver sees the change
+and compiles the file. Copying times blindly would be wrong, because a changed
+file with an old time would be skipped and the build would use stale code.
+Because we compare the bytes first, this cannot happen. The price is one read of
+all source files in both worktrees.
+
+(One case stays open with both ways: a changed file with the same file time as
+the record. The driver trusts the time and skips the file. This is how the
+driver works, with or without this tool.)
+
+One more difference between versions: the build record is named after the
+`swift-dependencies` entry of the output file map. Swift 6.3 calls it
+`primary.priors`, and Swift 6.1 calls it `master.priors`. `manifest.priors_path`
+reads the name from the map.
 
 ## The check that makes it safe
 

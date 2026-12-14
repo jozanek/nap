@@ -3,9 +3,11 @@
 Steps:
 1. Clone OLD/.build to NEW/.build (APFS copy-on-write, no disk space).
 2. Replace the old root path by the new root path inside the clone.
-3. Let SwiftPM plan the build in NEW (it compiles nothing). This writes the
+3. Toolchains without file hashing (before Swift 6.3) only: copy the file time
+   of every unchanged source file from OLD to NEW (`filetimes.sync`).
+4. Let SwiftPM plan the build in NEW (it compiles nothing). This writes the
    manifest with the real command lines of NEW.
-4. Fix the arguments hash in every module's build record (`fix_hashes`).
+5. Fix the arguments hash in every module's build record (`fix_hashes`).
 
 Then a normal `swift build` with the same flags compiles only what changed.
 """
@@ -13,7 +15,7 @@ import os
 import shutil
 import subprocess
 
-from . import argshash, flags as flags_mod, manifest, relocate
+from . import argshash, filetimes, flags as flags_mod, manifest, relocate, swift
 from .flags import HASHING_FLAG
 from .options import Table
 
@@ -67,8 +69,12 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     return result
 
 
-def check_old_build(old, configuration="debug"):
-    """Return the problems that make OLD a bad source for a restore."""
+def check_old_build(old, configuration="debug", hashing=None):
+    """Return the problems that make OLD a bad source for a restore.
+
+    `hashing`: does the toolchain know the file hashing flag? (None: ask the toolchain.)
+    """
+    use_hashing = swift.supports_hashing() if hashing is None else hashing
     problems = []
     path = manifest.manifest_path(old, configuration)
     if not os.path.exists(path):
@@ -76,23 +82,30 @@ def check_old_build(old, configuration="debug"):
     commands = list(manifest.compile_commands(path))
     if not commands:
         problems.append("no Swift compile commands in the manifest")
-    if any(HASHING_FLAG not in c for c in commands):
+    if use_hashing and any(HASHING_FLAG not in c for c in commands):
         problems.append(
             "OLD was built without %s. Every changed file time would look like a change." % HASHING_FLAG
         )
     return problems
 
 
-def restore(old, new, raw_flags=None, build_tests=True, force=False, configuration="debug", log=print):
+def restore(old, new, raw_flags=None, build_tests=True, force=False, configuration="debug", log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
     `raw_flags` are the `swift build` flags of the old build. If they are None,
     the flags that `nap build` saved in OLD are used.
+
+    `hashing`: does the toolchain know the file hashing flag? (None: ask the
+    toolchain.) With the flag, the driver compares file contents. Without it,
+    we copy the file times of unchanged files from OLD to NEW.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
+    use_hashing = swift.supports_hashing() if hashing is None else hashing
     if raw_flags:
         # The donor has the hashing flag (we check it below), so NEW must have it too.
-        args = flags_mod.ensure_hashing(flags_mod.split_flags(raw_flags))
+        args = flags_mod.split_flags(raw_flags)
+        if use_hashing:
+            args = flags_mod.ensure_hashing(args)
     else:
         saved = flags_mod.load(old)
         if saved is None:
@@ -113,7 +126,7 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         raise RestoreError("%s is not a folder" % new)
     if os.path.exists(os.path.join(new, ".build")):
         raise RestoreError("%s/.build exists already" % new)
-    problems = check_old_build(old, configuration)
+    problems = check_old_build(old, configuration, use_hashing)
     if problems and not force:
         raise RestoreError("\n".join(problems) + "\nUse --force to go on.")
     for p in problems:
@@ -128,7 +141,13 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         log("2. replace the root path")
         stats = relocate.relocate(clone, old, new)
         log("   %(patched)d of %(files)d files patched" % stats)
-        log("3. plan the build")
+        if not use_hashing:
+            log("3. copy the file times of unchanged source files (this swift-driver has no file hashing)")
+            times = filetimes.sync(old, new)
+            log("   %(copied)d copied, %(different)d changed, %(missing)d only in the donor" % times)
+        else:
+            log("3. file times: nothing to do, the driver compares file contents")
+        log("4. plan the build")
         subprocess.run(
             ["swift", "build", "--package-path", new, "--print-manifest-job-graph"]
             + (["--build-tests"] if build_tests else [])
@@ -136,7 +155,7 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
             check=True,
             stdout=subprocess.DEVNULL,
         )
-        log("4. fix the arguments hashes")
+        log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=configuration)
         flags_mod.save(new, build_tests, args)
     except BaseException:

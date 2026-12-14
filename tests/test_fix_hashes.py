@@ -105,7 +105,9 @@ class Checks(unittest.TestCase):
         old, _ = make_root(base, "wt-a")
         path = os.path.join(old, ".build", "debug.yaml")
         write(path, read(path, "r").replace("-enable-incremental-file-hashing", "-Onone"), "w")
-        self.assertTrue(restore.check_old_build(old))
+        self.assertTrue(restore.check_old_build(old, hashing=True))
+        # A toolchain without file hashing does not need the flag.
+        self.assertEqual(restore.check_old_build(old, hashing=False), [])
 
 
 if __name__ == "__main__":
