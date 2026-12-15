@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import __version__, doctor as doctor_mod, options, restore as restore_mod, swift
+from . import __version__, doctor as doctor_mod, manifest, options, restore as restore_mod, swift
 from . import status as status_mod, trim as trim_mod, worktree
 
 
@@ -62,8 +62,17 @@ def cmd_new(args):
     return 0
 
 
+def _no_build(args, error):
+    print("error: %s does not exist. Build %s first with `nap build %s`." % (error.path, args.root, args.root),
+          file=sys.stderr)
+    return 2
+
+
 def cmd_trim(args):
-    removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=args.configuration)
+    try:
+        removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=args.configuration)
+    except manifest.NoManifest as e:
+        return _no_build(args, e)
     total = sum(size for _, size in removed)
     for path, size in removed:
         print("%s %8.1f MiB  %s" % ("would delete" if args.dry_run else "deleted", size / 2**20, path))
@@ -78,7 +87,10 @@ def cmd_status(args):
 
 
 def cmd_doctor(args):
-    result = doctor_mod.doctor(args.root, configuration=args.configuration)
+    try:
+        result = doctor_mod.doctor(args.root, configuration=args.configuration)
+    except manifest.NoManifest as e:
+        return _no_build(args, e)
     for module, state in result:
         print("%-28s %s" % (module, state))
     ok = all(s == "match" for _, s in result) and bool(result)

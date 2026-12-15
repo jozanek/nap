@@ -16,6 +16,14 @@ _FIELD = re.compile(r"^    (?P<key>[A-Za-z][\w-]*): (?P<value>.*?)\s*$")
 _JSON_FIELDS = ("inputs", "outputs", "args", "description")
 
 
+class NoManifest(Exception):
+    """The folder has no build manifest, so it was not built (or the build folder is gone)."""
+
+    def __init__(self, path):
+        super().__init__(path)
+        self.path = path
+
+
 def manifest_path(root, configuration="debug"):
     return os.path.join(root, ".build", configuration + ".yaml")
 
@@ -24,7 +32,11 @@ def read_commands(path):
     """Return the commands of a manifest as a list of dicts."""
     commands = []
     current = None
-    with open(path, encoding="utf-8") as f:
+    try:
+        f = open(path, encoding="utf-8")
+    except FileNotFoundError:
+        raise NoManifest(path) from None
+    with f:
         for line in f:
             m = _COMMAND.match(line)
             if m:
