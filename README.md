@@ -204,8 +204,8 @@ More details are in [docs/design.md](docs/design.md).
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -t .      # 67 fast tests, no Swift needed
-python3 tests/run_all.py                         # all 82 tests, with real Swift builds and git (about 2 min)
+python3 -m unittest discover -s tests -t .      # fast tests, no Swift needed
+python3 tests/run_all.py                         # all tests, with real Swift builds and git (about 2 min)
 ```
 
 Python 3.9 or newer, standard library only.
