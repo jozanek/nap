@@ -171,6 +171,24 @@ class Checks(unittest.TestCase):
         # A toolchain without file hashing does not need the flag.
         self.assertEqual(restore.check_old_build(old, hashing=False), [])
 
+    def test_a_folder_without_a_manifest_is_a_problem(self):
+        old = tempfile.mkdtemp()
+        problems = restore.check_old_build(old, hashing=False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("debug.yaml does not exist", problems[0])
+        self.assertIn("release.yaml does not exist", restore.check_old_build(old, "release", hashing=False)[0])
+
+    def test_a_file_in_place_of_old_is_a_problem(self):
+        old = os.path.join(tempfile.mkdtemp(), "a-file")
+        write(old, "x", "w")
+        self.assertIn("does not exist", restore.check_old_build(old, hashing=False)[0])
+
+    def test_a_manifest_without_swift_compile_commands_is_a_problem(self):
+        old = tempfile.mkdtemp()
+        os.makedirs(os.path.join(old, ".build"))
+        write(os.path.join(old, ".build", "debug.yaml"), "commands:\n", "w")
+        self.assertEqual(restore.check_old_build(old, hashing=False), ["no Swift compile commands in the manifest"])
+
 
 if __name__ == "__main__":
     unittest.main()

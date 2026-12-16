@@ -34,7 +34,7 @@ def read_commands(path):
     current = None
     try:
         f = open(path, encoding="utf-8")
-    except FileNotFoundError:
+    except (FileNotFoundError, NotADirectoryError):  # NotADirectoryError: ROOT or ROOT/.build is a file
         raise NoManifest(path) from None
     with f:
         for line in f:

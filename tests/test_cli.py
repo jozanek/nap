@@ -33,17 +33,16 @@ class NoBuild(unittest.TestCase):
     def test_trim_says_to_build_first(self):
         code, err = self.run_cli("trim", self.root)
         self.assertEqual(code, 2)
-        self.assertIn("nap build " + self.root, err)
+        self.assertIn("`nap build %s`" % self.root, err)
 
     def test_a_release_build_needs_the_release_flag(self):
-        code, err = self.run_cli("doctor", self.root, "--configuration", "release")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = cli.main(["doctor", self.root, "--configuration", "release"])
         self.assertEqual(code, 2)
-        self.assertIn("release.yaml does not exist", err)
-        self.assertIn("`nap build %s -- -c release`" % self.root, err)
-
-    def test_a_debug_build_needs_no_flag(self):
-        code, err = self.run_cli("trim", self.root)
-        self.assertIn("`nap build %s`" % self.root, err)
+        self.assertIn("release.yaml does not exist", err.getvalue())
+        self.assertIn("`nap build %s -- -c release`" % self.root, err.getvalue())
+        self.assertIn("replaces the saved flags", err.getvalue())
 
 
 if __name__ == "__main__":
