@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from nap import flags, restore, status, swift
 
@@ -59,6 +60,25 @@ class Status(unittest.TestCase):
         text = "\n".join(status.status(old, new))
         self.assertNotIn("expect a big saving", text)
         self.assertIn("no saved flags", text)
+
+    def test_a_symlinked_build_folder_is_a_problem(self):
+        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too.
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
+        os.makedirs(os.path.join(base, "elsewhere"))
+        os.makedirs(old)
+        os.makedirs(new)
+        os.symlink(os.path.join(base, "elsewhere"), os.path.join(old, ".build"))
+        os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
+        with mock.patch.object(swift, "supports_hashing", return_value=False):
+            lines = status.status(old, new)
+        self.assertEqual(
+            [line for line in lines if "symlink" in line],
+            [
+                "PROBLEM: OLD/.build is a symlink. `restore` needs a real folder.",
+                "PROBLEM: NEW/.build is a symlink. `restore` needs a real folder.",
+            ],
+        )
 
 
 if __name__ == "__main__":

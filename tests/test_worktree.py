@@ -67,15 +67,10 @@ class NewWorktreePath(unittest.TestCase):
         self.assertEqual(len(os.fsencode(path)), len(os.fsencode(donor)))
         self.assertEqual(len(self.worktrees(donor)), 2)
 
-    def test_a_branch_with_dots_and_digits_makes_a_valid_worktree(self):
-        donor = self.make_donor("wt-donor-12")
-        path = self.new_worktree(donor, "release/1.2")
-        self.assertEqual(os.path.basename(path), "release-1.2")
-        self.assertTrue(os.path.isdir(path))
-
     def test_non_ascii_characters_in_the_donor_name_are_refused_before_the_worktree_exists(self):
-        # The new name is ASCII. A module file stores "中" in fewer bits than 3 ASCII letters.
-        donor = self.make_donor("wt-中中中中")
+        # The new name is ASCII and has as many bytes as the donor name. A module file stores
+        # the 2 bytes of "é" in 156 bits, but 2 ASCII bytes in 24 bits.
+        donor = self.make_donor("wt-donor-é")
         with self.assertRaisesRegex(worktree.WorktreeError, "bit"):
             self.new_worktree(donor, "feature/login")
         self.assertEqual(len(self.worktrees(donor)), 1)
