@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from nap import flags, restore, status, swift
 
@@ -46,7 +47,7 @@ class RestoreWithoutFlags(unittest.TestCase):
         os.makedirs(os.path.join(old, ".build"))
         os.makedirs(new)
         with self.assertRaises(restore.RestoreError) as cm:
-            restore.restore(old, new)
+            restore.restore(old, new, hashing=False)
         self.assertIn("no saved flags", str(cm.exception))
 
 
@@ -56,7 +57,8 @@ class Status(unittest.TestCase):
         old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         os.makedirs(old)
         os.makedirs(new)
-        text = "\n".join(status.status(old, new))
+        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
+            text = "\n".join(status.status(old, new))
         self.assertNotIn("expect a big saving", text)
         self.assertIn("no saved flags", text)
 

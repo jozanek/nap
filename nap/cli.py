@@ -63,7 +63,9 @@ def cmd_new(args):
 
 
 def _no_build(args, error):
-    print("error: %s does not exist. Build %s first with `nap build %s`." % (error.path, args.root, args.root),
+    # `nap build` makes a debug build unless the flags say otherwise.
+    flags = " -- -c release" if args.configuration == "release" else ""
+    print("error: %s does not exist. Build %s first with `nap build %s%s`." % (error.path, args.root, args.root, flags),
           file=sys.stderr)
     return 2
 

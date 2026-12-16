@@ -98,7 +98,7 @@ class Checks(unittest.TestCase):
         new = os.path.join(base, "wt-bb")
         os.makedirs(new)
         with self.assertRaises(restore.RestoreError):
-            restore.restore(old, new, ["-Xswiftc", "-DX"])
+            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
 
     def test_old_build_without_the_hashing_flag_is_a_problem(self):
         base = os.path.realpath(tempfile.mkdtemp())

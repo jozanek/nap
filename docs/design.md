@@ -138,6 +138,14 @@ the first build. That is cheap: the compile commands start swift-driver, and
 the driver decides per file what to compile. The "Copying" commands copy
 files again.
 
+## C, C++ and Objective-C targets are not restored
+
+Clang keeps no state between builds. The compile command holds the new root
+path, so llbuild runs it, and clang compiles the file in full. Only Swift
+modules skip unchanged files. We saw this in a package with one C target and
+one Swift target: the build after a restore printed `Compiling CTiny c.c` and
+skipped the Swift files.
+
 ## Why `trim` works
 
 The linker writes a binary in full, and the layout shifts when a few objects

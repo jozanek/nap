@@ -38,8 +38,9 @@ def fit_name(branch, length):
     """
     if length < MIN_NAME:
         raise WorktreeError(
-            "the folder name of the donor has only %d characters. Use at least %d, for example `wt-donor`."
-            % (length, MIN_NAME)
+            "the new folder name can have only %d characters, but it needs at least %d. "
+            "Give the donor a longer folder name (for example `wt-donor`), or use a shorter --parent."
+            % (max(length, 0), MIN_NAME)
         )
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.") or "wt"
     digest = hashlib.sha256(branch.encode("utf-8")).hexdigest()
