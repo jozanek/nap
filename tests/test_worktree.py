@@ -1,10 +1,13 @@
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
 from nap import flags, restore, swift, worktree
+
+from .util import git
 
 
 class FitName(unittest.TestCase):
@@ -37,18 +40,12 @@ class FitName(unittest.TestCase):
             worktree.fit_name("fix", 5)
 
 
-def git(folder, *args):
-    user = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
-    r = subprocess.run(["git", "-C", folder] + user + list(args), capture_output=True, text=True)
-    assert r.returncode == 0, r.stderr
-    return r.stdout.strip()
-
-
 class WithDonor(unittest.TestCase):
     """A donor on `main`, with a bare `origin`. No Swift is needed."""
 
     def setUp(self):
         self.base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
         self.origin = os.path.join(self.base, "origin.git")
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", self.origin], check=True)
         self.donor = os.path.join(self.base, "wt-donor")

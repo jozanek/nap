@@ -40,35 +40,59 @@ class Commands(unittest.TestCase):
             swift.test(tempfile.mkdtemp())
 
 
+def run_build(root, returncode=0, raw_flags=None, build_tests=None):
+    """Run `swift.build` with a fake swift that exits with RETURNCODE. Return the swift command."""
+    with mock.patch.object(swift.subprocess, "run", return_value=mock.Mock(returncode=returncode)) as run:
+        swift.build(root, raw_flags, build_tests=build_tests, hashing=False)
+    return run.call_args.args[0]
+
+
 class BuildSavesFlags(unittest.TestCase):
     """`build` saves the flags after a build that worked, not before it."""
 
-    def build(self, root, returncode, raw_flags=None):
-        with mock.patch.object(swift.subprocess, "run", return_value=mock.Mock(returncode=returncode)) as run:
-            swift.build(root, raw_flags, hashing=False)
-        return run
-
     def test_a_build_that_worked_saves_the_flags(self):
         root = tempfile.mkdtemp()
-        self.build(root, 0, ["-Xswiftc", "-DX"])
+        run_build(root, 0, ["-Xswiftc", "-DX"])
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
 
     def test_a_build_that_failed_does_not_save_them(self):
         # swift may have failed because it does not know a flag. Then the saved flags would
         # make every later build, test and restore fail.
         root = tempfile.mkdtemp()
-        self.build(root, 1, ["--no-such-flag"])
+        run_build(root, 1, ["--no-such-flag"])
         self.assertIsNone(flags.load(root))
 
     def test_a_build_that_failed_keeps_the_old_flags(self):
         root = tempfile.mkdtemp()
         flags.save(root, True, ["-Xswiftc", "-DOLD"])
-        self.build(root, 1, ["--no-such-flag"])
+        run_build(root, 1, ["--no-such-flag"])
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DOLD"]))
 
     def test_the_build_runs_with_the_flags_that_were_given(self):
-        run = self.build(tempfile.mkdtemp(), 0, ["-Xswiftc", "-DX"])
-        self.assertEqual(run.call_args.args[0][-2:], ["-Xswiftc", "-DX"])
+        command = run_build(tempfile.mkdtemp(), 0, ["-Xswiftc", "-DX"])
+        self.assertEqual(command[-2:], ["-Xswiftc", "-DX"])
+
+
+class BuildNoTests(unittest.TestCase):
+    """An explicit `--no-tests` wins over the saved choice (#12). Without it, the saved choice is used."""
+
+    def build(self, saved_tests, build_tests=None):
+        """Build a root with saved flags. Return the swift command and the flags saved after it."""
+        root = tempfile.mkdtemp()
+        flags.save(root, saved_tests, ["-Xswiftc", "-DX"])
+        return run_build(root, build_tests=build_tests), flags.load(root)
+
+    def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
+        command, saved = self.build(saved_tests=True, build_tests=False)
+        self.assertNotIn("--build-tests", command)
+        self.assertEqual(saved, (False, ["-Xswiftc", "-DX"]))
+
+    def test_without_the_option_the_saved_choice_is_used(self):
+        self.assertIn("--build-tests", self.build(saved_tests=True)[0])
+        self.assertNotIn("--build-tests", self.build(saved_tests=False)[0])
+
+    def test_a_first_build_builds_the_tests(self):
+        self.assertIn("--build-tests", run_build(tempfile.mkdtemp()))
 
 
 class RestoreWithoutFlags(unittest.TestCase):

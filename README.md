@@ -52,9 +52,9 @@ for you. If you call `swift build` yourself, give the same flags every time
 
 | Command | What it does |
 |---|---|
-| `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved after a build that worked. Adds the file hashing flag. `--no-tests` skips the test targets. |
+| `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved after a build that worked. Adds the file hashing flag. `--no-tests` skips the test targets, and this choice is saved too. Without `--no-tests`, the saved choice is used. To build the test targets again, give the flags again after `--`. |
 | `test ROOT [-- ARGS]` | `swift test` with the saved flags. |
-| `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD. If OLD has none (it was built with plain `swift build`), give them after `--`. If every module matches, the flags are proven right, and `nap` saves them in OLD too. |
+| `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD, and so does the choice of `--no-tests`. If OLD has none (it was built with plain `swift build`), give them after `--`. If every module matches, the flags are proven right, and `nap` saves them in OLD too. |
 | `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
 | `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
 | `trim ROOT [--dry-run]` | Delete the output files of the link commands. |

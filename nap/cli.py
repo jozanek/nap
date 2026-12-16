@@ -13,8 +13,13 @@ def split_at_dashes(argv):
     return argv, []
 
 
+def _build_tests(args):
+    """`--no-tests` gives False. Without it, None: use the saved choice."""
+    return False if args.no_tests else None
+
+
 def cmd_build(args):
-    result = swift.build(args.root, args.flags or None, build_tests=not args.no_tests)
+    result = swift.build(args.root, args.flags or None, build_tests=_build_tests(args))
     if result.returncode != 0 and args.flags:
         print("note: the build failed, so the flags were not saved. Give them again.", file=sys.stderr)
     return result.returncode
@@ -26,7 +31,7 @@ def cmd_test(args):
 
 def cmd_restore(args):
     result = restore_mod.restore(args.old, args.new, args.flags or None,
-                                 build_tests=not args.no_tests, force=args.force,
+                                 build_tests=_build_tests(args), force=args.force,
                                  configuration=args.configuration)
     bad = [m for m, s in result if s not in ("patched", "already right")]
     if bad:
@@ -170,16 +175,11 @@ def main(argv=None):
     args.flags = args_for_swift
     try:
         return args.func(args)
-    except KeyboardInterrupt:
-        return 130
-    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError) as e:
+    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except manifest.NoManifest as e:
         print("error: %s does not exist." % e.path, file=sys.stderr)
-        return 2
-    except OSError as e:
-        print("error: %s" % e, file=sys.stderr)
         return 2
 
 

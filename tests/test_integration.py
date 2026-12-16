@@ -12,6 +12,8 @@ import sys
 import tempfile
 import unittest
 
+from .util import git
+
 from nap import doctor, flags, restore, swift, trim
 
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
@@ -169,13 +171,6 @@ class EndToEnd(unittest.TestCase):
         write_package(e)
         with self.assertRaises(restore.RestoreError):
             restore.restore(self.a, e, log=quiet)
-
-
-def git(folder, *args):
-    r = subprocess.run(["git", "-C", folder, "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(args),
-                       capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    return r.stdout.strip()
 
 
 @unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")

@@ -40,7 +40,7 @@ class Options(unittest.TestCase):
         call = self.restore_call("restore", "a", "b", "--force", "--", "-Xswiftc", "-DX", "--no-tests")
         self.assertEqual(call.args, ("a", "b", ["-Xswiftc", "-DX", "--no-tests"]))
         self.assertTrue(call.kwargs["force"])
-        self.assertTrue(call.kwargs["build_tests"])  # `--no-tests` came after `--`: it is a swift flag
+        self.assertIsNone(call.kwargs["build_tests"])  # `--no-tests` came after `--`: it is a swift flag
 
     def build_call(self, *argv):
         with mock.patch.object(swift, "build", return_value=mock.Mock(returncode=0)) as fake:
@@ -97,11 +97,6 @@ class Errors(unittest.TestCase):
         self.assertTrue(err.startswith("error: "))
         self.assertEqual(err.count("\n"), 1)
 
-    def test_ctrl_c_gives_exit_code_130(self):
-        with mock.patch.object(swift, "build", side_effect=KeyboardInterrupt):
-            code, _, err = run_cli("build", "a")
-        self.assertEqual((code, err), (130, ""))
-
 
 class NoBuild(unittest.TestCase):
     """Commands that read a build must say so when the folder has none."""
@@ -109,25 +104,19 @@ class NoBuild(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
 
-    def run_cli(self, *argv):
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            code = cli.main(list(argv))
-        return code, err.getvalue()
-
     def test_read_commands_raises_a_clear_error(self):
         with self.assertRaises(manifest.NoManifest) as cm:
             manifest.read_commands(os.path.join(self.root, ".build", "debug.yaml"))
         self.assertTrue(cm.exception.path.endswith("debug.yaml"))
 
     def test_doctor_says_to_build_first(self):
-        code, err = self.run_cli("doctor", self.root)
+        code, _, err = run_cli("doctor", self.root)
         self.assertEqual(code, 2)
         self.assertIn("does not exist", err)
         self.assertIn("nap build " + self.root, err)
 
     def test_trim_says_to_build_first(self):
-        code, err = self.run_cli("trim", self.root)
+        code, _, err = run_cli("trim", self.root)
         self.assertEqual(code, 2)
         self.assertIn("nap build " + self.root, err)
 

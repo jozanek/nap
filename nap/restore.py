@@ -25,13 +25,14 @@ class RestoreError(Exception):
 
 
 def _run(argv, what):
-    """Run a command and drop its output. If it fails, raise a RestoreError with its error text."""
+    """Run a command and drop its output. Its error text goes to the terminal.
+
+    If the command fails, raise a RestoreError that names the step WHAT.
+    """
     try:
-        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL)
     except subprocess.CalledProcessError as e:
-        message = "%s failed (exit code %d)" % (what, e.returncode)
-        detail = "\n".join((e.stderr or "").strip().splitlines()[-20:])
-        raise RestoreError(message + ":\n" + detail if detail else message) from None
+        raise RestoreError("%s failed (exit code %d)" % (what, e.returncode)) from None
 
 
 def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
@@ -99,11 +100,14 @@ def check_old_build(old, configuration="debug", hashing=None):
     return problems
 
 
-def restore(old, new, raw_flags=None, build_tests=True, force=False, configuration="debug", log=print, hashing=None):
+def restore(old, new, raw_flags=None, build_tests=None, force=False, configuration="debug", log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
     `raw_flags` are the `swift build` flags of the old build. If they are None,
     the flags that `nap build` saved in OLD are used.
+
+    `build_tests`: did the old build build the test targets? None uses the
+    choice saved in OLD; with flags given by the caller, None means True.
 
     `hashing`: does the toolchain know the file hashing flag? (None: ask the
     toolchain.) With the flag, the driver compares file contents. Without it,
@@ -111,6 +115,7 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
+    saved_tests = True
     if raw_flags:
         # The donor has the hashing flag (we check it below), so NEW must have it too.
         args = flags_mod.split_flags(raw_flags)
@@ -123,7 +128,9 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
                 "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
                 % (old, old)
             )
-        build_tests, args = saved
+        saved_tests, args = saved
+    if build_tests is None:
+        build_tests = saved_tests
     if old == new:
         raise RestoreError("OLD and NEW are the same folder")
     if len(old) != len(new):
@@ -167,10 +174,8 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=configuration)
         flags_mod.save(new, build_tests, args)
-    except BaseException as e:
+    except BaseException:
         shutil.rmtree(clone, ignore_errors=True)
-        if isinstance(e, OSError):
-            raise RestoreError("restore failed: %s" % e) from e
         raise
     for module, status in result:
         log("   %-28s %s" % (module, status))
