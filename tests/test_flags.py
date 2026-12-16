@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from nap import flags, restore, status, swift
 
@@ -37,6 +38,37 @@ class Commands(unittest.TestCase):
     def test_test_needs_saved_flags(self):
         with self.assertRaises(swift.NoFlagsError):
             swift.test(tempfile.mkdtemp())
+
+
+class BuildSavesFlags(unittest.TestCase):
+    """`build` saves the flags after a build that worked, not before it."""
+
+    def build(self, root, returncode, raw_flags=None):
+        with mock.patch.object(swift.subprocess, "run", return_value=mock.Mock(returncode=returncode)) as run:
+            swift.build(root, raw_flags, hashing=False)
+        return run
+
+    def test_a_build_that_worked_saves_the_flags(self):
+        root = tempfile.mkdtemp()
+        self.build(root, 0, ["-Xswiftc", "-DX"])
+        self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
+
+    def test_a_build_that_failed_does_not_save_them(self):
+        # swift may have failed because it does not know a flag. Then the saved flags would
+        # make every later build, test and restore fail.
+        root = tempfile.mkdtemp()
+        self.build(root, 1, ["--no-such-flag"])
+        self.assertIsNone(flags.load(root))
+
+    def test_a_build_that_failed_keeps_the_old_flags(self):
+        root = tempfile.mkdtemp()
+        flags.save(root, True, ["-Xswiftc", "-DOLD"])
+        self.build(root, 1, ["--no-such-flag"])
+        self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DOLD"]))
+
+    def test_the_build_runs_with_the_flags_that_were_given(self):
+        run = self.build(tempfile.mkdtemp(), 0, ["-Xswiftc", "-DX"])
+        self.assertEqual(run.call_args.args[0][-2:], ["-Xswiftc", "-DX"])
 
 
 class RestoreWithoutFlags(unittest.TestCase):

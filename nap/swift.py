@@ -39,6 +39,10 @@ def test_command(root, args, extra=()):
 def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashing=None):
     """Build ROOT. Flags given by the caller are saved; otherwise the saved flags are used.
 
+    The flags are saved after a build that worked. If the build fails, swift may
+    not know a flag, and a saved bad flag would break every later build, test
+    and restore. A failed build keeps the flags that were saved before.
+
     If the toolchain knows the file hashing flag, it is always added, because a
     restore needs it. `hashing=False` leaves it out (older toolchains do this by themselves).
     `extra` flags are used for this run only (for example `-Xswiftc -v`); they must
@@ -56,8 +60,10 @@ def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashi
             build_tests, args = saved
         else:
             args = flags_mod.ensure_hashing([]) if use_hashing else []
-    flags_mod.save(root, build_tests, args)
-    return subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
+    result = subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
+    if result.returncode == 0:
+        flags_mod.save(root, build_tests, args)
+    return result
 
 
 def test(root, extra=(), capture=False):

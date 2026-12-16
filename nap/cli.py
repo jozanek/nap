@@ -5,35 +5,29 @@ from . import __version__, doctor as doctor_mod, manifest, options, restore as r
 from . import status as status_mod, trim as trim_mod, worktree
 
 
-def _after_dashes(values):
-    values = list(values or [])
-    if values and values[0] == "--":
-        values = values[1:]
-    return values
+def split_at_dashes(argv):
+    """Split ARGV at the first `--`. Return (our arguments, the flags for swift after it)."""
+    if "--" in argv:
+        i = argv.index("--")
+        return argv[:i], argv[i + 1:]
+    return argv, []
 
 
 def cmd_build(args):
-    flags = _after_dashes(args.flags)
-    result = swift.build(args.root, flags or None, build_tests=not args.no_tests)
+    result = swift.build(args.root, args.flags or None, build_tests=not args.no_tests)
+    if result.returncode != 0 and args.flags:
+        print("note: the build failed, so the flags were not saved. Give them again.", file=sys.stderr)
     return result.returncode
 
 
 def cmd_test(args):
-    try:
-        return swift.test(args.root, _after_dashes(args.flags)).returncode
-    except swift.NoFlagsError as e:
-        print("error: %s" % e, file=sys.stderr)
-        return 2
+    return swift.test(args.root, args.flags).returncode
 
 
 def cmd_restore(args):
-    try:
-        result = restore_mod.restore(args.old, args.new, _after_dashes(args.flags) or None,
-                                     build_tests=not args.no_tests, force=args.force,
-                                     configuration=args.configuration)
-    except restore_mod.RestoreError as e:
-        print("error: %s" % e, file=sys.stderr)
-        return 2
+    result = restore_mod.restore(args.old, args.new, args.flags or None,
+                                 build_tests=not args.no_tests, force=args.force,
+                                 configuration=args.configuration)
     bad = [m for m, s in result if s not in ("patched", "already right")]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
@@ -44,19 +38,11 @@ def cmd_restore(args):
 
 
 def cmd_refresh(args):
-    try:
-        return worktree.refresh(args.donor, args.remote, args.branch)
-    except worktree.WorktreeError as e:
-        print("error: %s" % e, file=sys.stderr)
-        return 2
+    return worktree.refresh(args.donor, args.remote, args.branch)
 
 
 def cmd_new(args):
-    try:
-        path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force)
-    except (worktree.WorktreeError, restore_mod.RestoreError) as e:
-        print("error: %s" % e, file=sys.stderr)
-        return 2
+    path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force)
     print("Created worktree: %s" % path)
     print("Now run `nap build %s`." % path)
     return 0
@@ -112,26 +98,34 @@ def main(argv=None):
     def common(sp):
         sp.add_argument("--configuration", default="debug", choices=["debug", "release"])
 
-    sp = sub.add_parser("build", help="swift build with the saved flags (the flags are saved if you give them)")
+    sp = sub.add_parser(
+        "build",
+        help="swift build with the saved flags (the flags are saved if you give them)",
+        epilog="Everything after `--` is a flag for `swift build`. `nap` saves the flags after a build that worked.",
+    )
     sp.add_argument("root", help="the worktree")
     sp.add_argument("--no-tests", action="store_true", help="do not build the test targets")
-    sp.add_argument("flags", nargs=argparse.REMAINDER, help="-- and extra `swift build` flags")
-    sp.set_defaults(func=cmd_build)
+    sp.set_defaults(func=cmd_build, takes_flags=True)
 
-    sp = sub.add_parser("test", help="swift test with the saved flags")
+    sp = sub.add_parser(
+        "test",
+        help="swift test with the saved flags",
+        epilog="Everything after `--` is an argument for `swift test`, for example `-- --filter X`.",
+    )
     sp.add_argument("root", help="the worktree")
-    sp.add_argument("flags", nargs=argparse.REMAINDER, help="-- and `swift test` arguments, for example --filter X")
-    sp.set_defaults(func=cmd_test)
+    sp.set_defaults(func=cmd_test, takes_flags=True)
 
-    sp = sub.add_parser("restore", help="clone OLD/.build into NEW and make it valid there")
+    sp = sub.add_parser(
+        "restore",
+        help="clone OLD/.build into NEW and make it valid there",
+        epilog="Everything after `--` is the flags of the old build (default: the flags saved by `nap build`).",
+    )
     sp.add_argument("old", help="worktree with a finished build")
     sp.add_argument("new", help="worktree without a .build folder; its path must have the same length")
     sp.add_argument("--force", action="store_true", help="go on although OLD has problems")
     sp.add_argument("--no-tests", action="store_true", help="the old build did not build the test targets")
     common(sp)
-    sp.add_argument("flags", nargs=argparse.REMAINDER,
-                    help="-- and the flags of the old build (default: the flags saved by `nap build`)")
-    sp.set_defaults(func=cmd_restore)
+    sp.set_defaults(func=cmd_restore, takes_flags=True)
 
     sp = sub.add_parser("refresh", help="move the donor to the latest main and build it")
     sp.add_argument("donor")
@@ -169,8 +163,24 @@ def main(argv=None):
     sp.add_argument("out")
     sp.set_defaults(func=cmd_gen_options)
 
-    args = p.parse_args(argv)
-    return args.func(args)
+    own, args_for_swift = split_at_dashes(sys.argv[1:] if argv is None else list(argv))
+    args = p.parse_args(own)
+    if args_for_swift and not getattr(args, "takes_flags", False):
+        p.error("`%s` takes no flags after `--`" % args.command)
+    args.flags = args_for_swift
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        return 130
+    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
+    except manifest.NoManifest as e:
+        print("error: %s does not exist." % e.path, file=sys.stderr)
+        return 2
+    except OSError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

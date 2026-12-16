@@ -24,6 +24,16 @@ class RestoreError(Exception):
     pass
 
 
+def _run(argv, what):
+    """Run a command and drop its output. If it fails, raise a RestoreError with its error text."""
+    try:
+        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    except subprocess.CalledProcessError as e:
+        message = "%s failed (exit code %d)" % (what, e.returncode)
+        detail = "\n".join((e.stderr or "").strip().splitlines()[-20:])
+        raise RestoreError(message + ":\n" + detail if detail else message) from None
+
+
 def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     """Put the right arguments hash into the build records of NEW.
 
@@ -135,9 +145,9 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         log("warning: the two folders are on different volumes. The clone will use disk space.")
 
     clone = os.path.join(new, ".build")
-    log("1. clone .build")
-    subprocess.run(["cp", "-cpR", os.path.join(old, ".build"), clone], check=True)
     try:
+        log("1. clone .build")
+        _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
         log("2. replace the root path")
         stats = relocate.relocate(clone, old, new)
         log("   %(patched)d of %(files)d files patched" % stats)
@@ -148,18 +158,19 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         else:
             log("3. file times: nothing to do, the driver compares file contents")
         log("4. plan the build")
-        subprocess.run(
+        _run(
             ["swift", "build", "--package-path", new, "--print-manifest-job-graph"]
             + (["--build-tests"] if build_tests else [])
             + args,
-            check=True,
-            stdout=subprocess.DEVNULL,
+            "planning the build in %s" % new,
         )
         log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=configuration)
         flags_mod.save(new, build_tests, args)
-    except BaseException:
+    except BaseException as e:
         shutil.rmtree(clone, ignore_errors=True)
+        if isinstance(e, OSError):
+            raise RestoreError("restore failed: %s" % e) from e
         raise
     for module, status in result:
         log("   %-28s %s" % (module, status))

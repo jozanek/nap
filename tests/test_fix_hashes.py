@@ -1,10 +1,14 @@
 """`fix_hashes` on a made-up build folder (no Swift needed)."""
+import contextlib
+import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
-from nap import argshash, restore
+from nap import argshash, cli, restore, swift
 from nap.options import Table
 
 from .util import copy, read, write
@@ -108,6 +112,70 @@ class Checks(unittest.TestCase):
         self.assertTrue(restore.check_old_build(old, hashing=True))
         # A toolchain without file hashing does not need the flag.
         self.assertEqual(restore.check_old_build(old, hashing=False), [])
+
+
+class RestoreErrors(unittest.TestCase):
+    """A failed step ends in a RestoreError that says why, and leaves no `.build` in NEW."""
+
+    def setUp(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        self.old, _ = make_root(base, "wt-a")
+        self.new = os.path.join(base, "wt-b")
+        os.makedirs(self.new)
+
+    def restore(self, fail=None):
+        """Run `restore`. The command that FAIL names (`cp` or `swift`) fails."""
+        real_run = subprocess.run
+
+        def fake_run(argv, **kwargs):
+            if argv[0] == fail:
+                if fail == "cp":
+                    os.makedirs(argv[-1])  # cp stopped in the middle
+                raise subprocess.CalledProcessError(1, argv, stderr="boom: the details\n")
+            return real_run(argv, **kwargs)
+
+        with mock.patch.object(restore.subprocess, "run", side_effect=fake_run):
+            return restore.restore(self.old, self.new, ["-Xswiftc", "-DX"], hashing=False, log=lambda *_: None)
+
+    def test_a_failed_copy_leaves_no_partial_folder(self):
+        with self.assertRaisesRegex(restore.RestoreError, "(?s)copying .*boom: the details"):
+            self.restore(fail="cp")
+        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+
+    def test_a_failed_plan_says_why_and_removes_the_clone(self):
+        with self.assertRaisesRegex(restore.RestoreError, "(?s)planning the build.*boom: the details"):
+            self.restore(fail="swift")
+        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+
+    def test_a_system_error_in_a_step_becomes_a_restore_error(self):
+        error = PermissionError(13, "Permission denied", "/x/file.o")
+        with mock.patch.object(restore.relocate, "relocate", side_effect=error):
+            with self.assertRaisesRegex(restore.RestoreError, "Permission denied"):
+                self.restore()
+        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+
+    def test_a_retry_after_a_failed_copy_is_possible(self):
+        with self.assertRaises(restore.RestoreError):
+            self.restore(fail="cp")
+        with self.assertRaisesRegex(restore.RestoreError, "planning the build"):
+            self.restore(fail="swift")  # the second run got as far as the plan: no ".build exists already"
+
+    def test_the_command_line_shows_the_error_and_no_traceback(self):
+        with mock.patch.object(swift, "supports_hashing", return_value=False):
+            real_run = subprocess.run
+
+            def fake_run(argv, **kwargs):
+                if argv[0] == "swift":
+                    raise subprocess.CalledProcessError(1, argv, stderr="error: Could not find Package.swift\n")
+                return real_run(argv, **kwargs)
+
+            err = io.StringIO()
+            with mock.patch.object(restore.subprocess, "run", side_effect=fake_run):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    code = cli.main(["restore", self.old, self.new, "--", "-Xswiftc", "-DX"])
+        self.assertEqual(code, 2)
+        self.assertIn("Could not find Package.swift", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
 
 
 if __name__ == "__main__":

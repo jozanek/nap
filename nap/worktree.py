@@ -29,6 +29,27 @@ def git(folder, *args):
     return r.stdout.strip()
 
 
+def _no_dash(value, what):
+    """Refuse a value that git could read as an option."""
+    if value.startswith("-"):
+        raise WorktreeError("%s %r starts with `-`. git would read it as an option." % (what, value))
+
+
+def _check_branch(donor, branch):
+    """Refuse a branch name that git does not allow (this includes names that start with `-`)."""
+    _no_dash(branch, "the branch name")
+    git(donor, "check-ref-format", "--branch", branch)
+
+
+def _commit(donor, ref):
+    """The commit that REF names in DONOR, as a full hash."""
+    _no_dash(ref, "the base")
+    try:
+        return git(donor, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    except WorktreeError:
+        raise WorktreeError("%s is not a commit in %s" % (ref, donor)) from None
+
+
 def fit_name(branch, length):
     """A folder name for BRANCH that is exactly `length` characters long.
 
@@ -64,10 +85,12 @@ def _dirty(folder):
 def refresh(donor, remote="origin", branch="main", log=print, build=True):
     """Move DONOR to the latest REMOTE/BRANCH and build it. Return the build's exit code."""
     donor = os.path.realpath(donor)
+    _no_dash(remote, "the remote")
+    _check_branch(donor, branch)
     if _dirty(donor):
         raise WorktreeError("%s has uncommitted changes. A donor must stay clean." % donor)
     log("fetch %s %s" % (remote, branch))
-    git(donor, "fetch", remote, branch)
+    git(donor, "fetch", "--", remote, branch)
     # A branch can be checked out in one worktree only, so the donor stays detached.
     git(donor, "checkout", "--detach", "%s/%s" % (remote, branch))
     log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
@@ -76,10 +99,22 @@ def refresh(donor, remote="origin", branch="main", log=print, build=True):
     return swift.build(donor).returncode
 
 
+def _undo(donor, path, branch, new_branch, log):
+    """Remove the worktree that `new_worktree` made, and its branch if we made that too."""
+    try:
+        git(donor, "worktree", "remove", "--force", path)
+        if new_branch:
+            git(donor, "branch", "-D", branch)
+    except WorktreeError as e:
+        log("warning: could not remove the new worktree: %s" % e)
+
+
 def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     """Make a worktree for BRANCH and restore the donor's build into it. Return its path."""
     donor = os.path.realpath(donor)
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
+    _check_branch(donor, branch)
+    start = _commit(donor, base) if base else git(donor, "rev-parse", "HEAD")
     if flags_mod.load(donor) is None:
         raise WorktreeError(
             "%s has no saved flags. Build it with `nap build %s` first." % (donor, donor)
@@ -96,10 +131,13 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     ).returncode == 0
     if exists:
         log("branch %s exists; check it out in %s" % (branch, path))
-        git(donor, "worktree", "add", path, branch)
+        git(donor, "worktree", "add", "--", path, branch)
     else:
-        start = base or git(donor, "rev-parse", "HEAD")
         log("new branch %s at %s in %s" % (branch, start[:10], path))
-        git(donor, "worktree", "add", "-b", branch, path, start)
-    restore_mod.restore(donor, path, force=force, log=log)
+        git(donor, "worktree", "add", "-b", branch, "--", path, start)
+    try:
+        restore_mod.restore(donor, path, force=force, log=log)
+    except BaseException:
+        _undo(donor, path, branch, new_branch=not exists, log=log)
+        raise
     return path
