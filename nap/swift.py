@@ -36,8 +36,15 @@ def test_command(root, args, extra=()):
     return ["swift", "test", "--package-path", root] + list(args) + list(extra)
 
 
-def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashing=None):
+def build(root, raw_flags=None, build_tests=None, capture=False, extra=(), hashing=None):
     """Build ROOT. Flags given by the caller are saved; otherwise the saved flags are used.
+
+    `build_tests`: build the test targets. None uses the saved choice; with no
+    saved flags, or with flags given by the caller, None means True.
+
+    The flags are saved after a build that worked. If the build fails, swift may
+    not know a flag, and a saved bad flag would break every later build, test
+    and restore. A failed build keeps the flags that were saved before.
 
     If the toolchain knows the file hashing flag, it is always added, because a
     restore needs it. `hashing=False` leaves it out (older toolchains do this by themselves).
@@ -46,6 +53,7 @@ def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashi
     Returns the finished process.
     """
     use_hashing = supports_hashing() if hashing is None else hashing
+    saved_tests = True
     if raw_flags:
         args = flags_mod.split_flags(raw_flags)
         if use_hashing:
@@ -53,11 +61,15 @@ def build(root, raw_flags=None, build_tests=True, capture=False, extra=(), hashi
     else:
         saved = flags_mod.load(root)
         if saved:
-            build_tests, args = saved
+            saved_tests, args = saved
         else:
             args = flags_mod.ensure_hashing([]) if use_hashing else []
-    flags_mod.save(root, build_tests, args)
-    return subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
+    if build_tests is None:
+        build_tests = saved_tests
+    result = subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
+    if result.returncode == 0:
+        flags_mod.save(root, build_tests, args)
+    return result
 
 
 def test(root, extra=(), capture=False):

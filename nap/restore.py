@@ -24,6 +24,17 @@ class RestoreError(Exception):
     pass
 
 
+def _run(argv, what):
+    """Run a command and drop its output. Its error text goes to the terminal.
+
+    If the command fails, raise a RestoreError that names the step WHAT.
+    """
+    try:
+        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as e:
+        raise RestoreError("%s failed (exit code %d)" % (what, e.returncode)) from None
+
+
 def _package_names(root, configuration):
     """The `-package-name` of each module in the manifest of ROOT. Empty if ROOT has no manifest."""
     try:
@@ -102,11 +113,14 @@ def check_old_build(old, configuration="debug", hashing=None):
     return problems
 
 
-def restore(old, new, raw_flags=None, build_tests=True, force=False, configuration="debug", log=print, hashing=None):
+def restore(old, new, raw_flags=None, build_tests=None, force=False, configuration="debug", log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
     `raw_flags` are the `swift build` flags of the old build. If they are None,
     the flags that `nap build` saved in OLD are used.
+
+    `build_tests`: did the old build build the test targets? None uses the
+    choice saved in OLD; with flags given by the caller, None means True.
 
     `hashing`: does the toolchain know the file hashing flag? (None: ask the
     toolchain.) With the flag, the driver compares file contents. Without it,
@@ -114,6 +128,7 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
+    saved_tests = True
     if raw_flags:
         # The donor has the hashing flag (we check it below), so NEW must have it too.
         args = flags_mod.split_flags(raw_flags)
@@ -126,7 +141,9 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
                 "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
                 % (old, old)
             )
-        build_tests, args = saved
+        saved_tests, args = saved
+    if build_tests is None:
+        build_tests = saved_tests
     if old == new:
         raise RestoreError("OLD and NEW are the same folder")
     problem = relocate.root_problem(old, new)
@@ -151,9 +168,9 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         log("warning: the two folders are on different volumes. The clone will use disk space.")
 
     clone = os.path.join(new, ".build")
-    log("1. clone .build")
-    subprocess.run(["cp", "-cpR", os.path.join(old, ".build"), clone], check=True)
     try:
+        log("1. clone .build")
+        _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
         log("2. replace the root path")
         stats = relocate.relocate(clone, old, new)
         log("   %(patched)d of %(files)d files patched" % stats)
@@ -164,12 +181,11 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         else:
             log("3. file times: nothing to do, the driver compares file contents")
         log("4. plan the build")
-        subprocess.run(
+        _run(
             ["swift", "build", "--package-path", new, "--print-manifest-job-graph"]
             + (["--build-tests"] if build_tests else [])
             + args,
-            check=True,
-            stdout=subprocess.DEVNULL,
+            "planning the build in %s" % new,
         )
         log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=configuration)

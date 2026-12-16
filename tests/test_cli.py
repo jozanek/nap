@@ -4,7 +4,98 @@ import os
 import tempfile
 import unittest
 
-from nap import cli, manifest
+from unittest import mock
+
+from nap import cli, manifest, restore as restore_mod, swift, worktree
+
+
+def run_cli(*argv):
+    """Run `nap ARGV`. Return the exit code, stdout and stderr."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        code = cli.main(list(argv))
+    return code, out.getvalue(), err.getvalue()
+
+
+class Options(unittest.TestCase):
+    """Options work before and after the folders. Everything after `--` is for swift."""
+
+    def restore_call(self, *argv):
+        with mock.patch.object(restore_mod, "restore", return_value=[]) as fake:
+            code, _, _ = run_cli(*argv)
+        self.assertEqual(code, 0)
+        return fake.call_args
+
+    def test_restore_options_work_after_the_folders(self):
+        for argv in (
+            ["restore", "--force", "--no-tests", "--configuration", "release", "a", "b"],
+            ["restore", "a", "b", "--force", "--no-tests", "--configuration", "release"],
+        ):
+            with self.subTest(argv=argv):
+                call = self.restore_call(*argv)
+                self.assertEqual(call.args, ("a", "b", None))
+                self.assertEqual(call.kwargs, {"build_tests": False, "force": True, "configuration": "release"})
+
+    def test_restore_flags_after_the_dashes_stay_flags(self):
+        call = self.restore_call("restore", "a", "b", "--force", "--", "-Xswiftc", "-DX", "--no-tests")
+        self.assertEqual(call.args, ("a", "b", ["-Xswiftc", "-DX", "--no-tests"]))
+        self.assertTrue(call.kwargs["force"])
+        self.assertIsNone(call.kwargs["build_tests"])  # `--no-tests` came after `--`: it is a swift flag
+
+    def build_call(self, *argv):
+        with mock.patch.object(swift, "build", return_value=mock.Mock(returncode=0)) as fake:
+            code, _, _ = run_cli(*argv)
+        self.assertEqual(code, 0)
+        return fake.call_args
+
+    def test_build_no_tests_works_after_the_folder(self):
+        call = self.build_call("build", "a", "--no-tests")
+        self.assertEqual(call.args, ("a", None))
+        self.assertFalse(call.kwargs["build_tests"])
+
+    def test_build_flags_after_the_dashes(self):
+        call = self.build_call("build", "a", "--no-tests", "--", "-Xswiftc", "-DX")
+        self.assertEqual(call.args, ("a", ["-Xswiftc", "-DX"]))
+        self.assertFalse(call.kwargs["build_tests"])
+
+    def test_a_failed_build_says_that_the_flags_were_not_saved(self):
+        with mock.patch.object(swift, "build", return_value=mock.Mock(returncode=1)):
+            code, _, err = run_cli("build", "a", "--", "-Xswiftc", "-DX")
+        self.assertEqual(code, 1)
+        self.assertIn("not saved", err)
+
+    def test_test_arguments_after_the_dashes(self):
+        with mock.patch.object(swift, "test", return_value=mock.Mock(returncode=0)) as fake:
+            code, _, _ = run_cli("test", "a", "--", "--filter", "X")
+        self.assertEqual(code, 0)
+        self.assertEqual(fake.call_args.args, ("a", ["--filter", "X"]))
+
+    def test_a_command_without_flags_refuses_the_dashes(self):
+        with self.assertRaises(SystemExit) as cm:
+            run_cli("status", "a", "b", "--", "-DX")
+        self.assertEqual(cm.exception.code, 2)
+
+
+class Errors(unittest.TestCase):
+    """A known error is one line on stderr and exit code 2, never a traceback."""
+
+    def test_a_known_error_is_one_line(self):
+        for argv, module, name, error in (
+            (["restore", "a", "b"], restore_mod, "restore", restore_mod.RestoreError("no good")),
+            (["new", "a", "br"], worktree, "new_worktree", worktree.WorktreeError("no good")),
+            (["refresh", "a"], worktree, "refresh", worktree.WorktreeError("no good")),
+            (["test", "a"], swift, "test", swift.NoFlagsError("no good")),
+        ):
+            with self.subTest(argv=argv), mock.patch.object(module, name, side_effect=error):
+                code, _, err = run_cli(*argv)
+                self.assertEqual((code, err), (2, "error: no good\n"))
+
+    def test_a_system_error_is_one_line(self):
+        with mock.patch.object(swift, "build", side_effect=FileNotFoundError(2, "No such file or directory", "swift")):
+            code, _, err = run_cli("build", "a")
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("error: "))
+        self.assertEqual(err.count("\n"), 1)
 
 
 class NoBuild(unittest.TestCase):
@@ -13,25 +104,19 @@ class NoBuild(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
 
-    def run_cli(self, *argv):
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            code = cli.main(list(argv))
-        return code, err.getvalue()
-
     def test_read_commands_raises_a_clear_error(self):
         with self.assertRaises(manifest.NoManifest) as cm:
             manifest.read_commands(os.path.join(self.root, ".build", "debug.yaml"))
         self.assertTrue(cm.exception.path.endswith("debug.yaml"))
 
     def test_doctor_says_to_build_first(self):
-        code, err = self.run_cli("doctor", self.root)
+        code, _, err = run_cli("doctor", self.root)
         self.assertEqual(code, 2)
         self.assertIn("does not exist", err)
         self.assertIn("nap build " + self.root, err)
 
     def test_trim_says_to_build_first(self):
-        code, err = self.run_cli("trim", self.root)
+        code, _, err = run_cli("trim", self.root)
         self.assertEqual(code, 2)
         self.assertIn("nap build " + self.root, err)
 
