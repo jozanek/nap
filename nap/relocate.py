@@ -1,14 +1,16 @@
 """Replace the root path inside a cloned `.build` folder.
 
 Build outputs contain the absolute path of the root folder. We replace it in
-every file. The two paths must have the same length, so no offset in any file
-moves.
+every file. The two paths must have the same length in bytes, so no offset in
+any file moves.
 
 Two kinds of text need care:
 - Normal bytes (text files, JSON, SQLite, object files): a plain byte replace.
 - Clang module files (`.pcm`): LLVM bitstreams store strings as one number per
-  character, 6 bits at a time ("VBR6"), not byte aligned. A byte search does
+  byte, 6 bits at a time ("VBR6"), not byte aligned. A byte search does
   not find them. We search the first 256 KiB of each `.pcm` file as a bit string.
+  The patterns of the two paths must have the same length in bits too.
+  See `vbr6_bits()` for why this is not the same as the same length in bytes.
 
 A file is patched in place and only the 4 KiB blocks that change are written.
 On APFS a cloned file keeps sharing all other blocks with the original.
@@ -23,11 +25,17 @@ PCM_HEADER = 256 * 1024
 _NAME_CHAR = rb"(?![A-Za-z0-9_.\-])"
 
 
-def vbr6_bits(text):
-    """The bits of `text`, one VBR6 number per character, low bit first."""
+def vbr6_bits(path):
+    """The bits of a path in a module file, one VBR6 number per byte, low bit first.
+
+    Clang stores a `char` as a signed number. So a byte of 0x80 or more (part of
+    a non-ASCII character) becomes a 64-bit number: 13 chunks, 78 bits. An ASCII
+    byte takes 2 chunks, 12 bits. We saw this in a real `.pcm` file: the byte
+    0xC3 of "é" is stored as 0xffffffffffffffc3.
+    """
     bits = []
-    for ch in text:
-        v = ord(ch)
+    for byte in os.fsencode(path):
+        v = byte if byte < 128 else byte + (1 << 64) - 256
         while True:
             chunk = v & 31
             v >>= 5
@@ -89,11 +97,29 @@ def patch_file(path, old, new, old_bits, new_bits, bit_limit):
     return raw, bit
 
 
+def root_problem(old_root, new_root):
+    """Say why NEW_ROOT can not take the place of OLD_ROOT in a build folder, or return None."""
+    old, new = os.fsencode(old_root), os.fsencode(new_root)
+    if len(old) != len(new):
+        return "the root paths differ in length (%d and %d bytes). Both must have the same length." % (
+            len(old),
+            len(new),
+        )
+    if len(vbr6_bits(old)) != len(vbr6_bits(new)):
+        return (
+            "the root paths differ in non-ASCII characters. A module file stores a non-ASCII byte in more bits "
+            "than an ASCII byte, so the bit patterns of the two paths have different sizes. "
+            "Use ASCII only in the part where the two paths differ."
+        )
+    return None
+
+
 def relocate(build, old_root, new_root):
     """Patch every file under `build`. Return a dict of counts."""
-    if len(old_root) != len(new_root):
-        raise ValueError("the two root paths must have the same length")
-    old, new = old_root.encode(), new_root.encode()
+    problem = root_problem(old_root, new_root)
+    if problem:
+        raise ValueError(problem)
+    old, new = os.fsencode(old_root), os.fsencode(new_root)
     old_bits, new_bits = vbr6_bits(old_root), vbr6_bits(new_root)
     stats = {"files": 0, "patched": 0, "byte replacements": 0, "bit replacements": 0}
     for dirpath, _dirs, names in os.walk(build, followlinks=False):
