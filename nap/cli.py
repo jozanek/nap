@@ -125,7 +125,7 @@ def main(argv=None):
 
     sp = sub.add_parser("restore", help="clone OLD/.build into NEW and make it valid there")
     sp.add_argument("old", help="worktree with a finished build")
-    sp.add_argument("new", help="worktree without a .build folder; its path must have the same length")
+    sp.add_argument("new", help="worktree without a .build folder; its path must have the same length in bytes")
     sp.add_argument("--force", action="store_true", help="go on although OLD has problems")
     sp.add_argument("--no-tests", action="store_true", help="the old build did not build the test targets")
     common(sp)

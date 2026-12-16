@@ -147,17 +147,27 @@ def compute_hash(table, args, driver_path=None):
     return hashlib.sha256(hash_input(table, args, driver_path).encode("utf-8")).hexdigest()
 
 
-def package_name(root):
-    """The `-package-name` that SwiftPM gives to a package folder."""
-    return os.path.basename(root.rstrip("/")).lower().replace("-", "_")
+def package_name(args):
+    """The value of `-package-name` in a command line, or None.
+
+    SwiftPM makes this name from the folder name. The rule has many cases
+    (lowercase, odd characters, a leading digit), so we never compute it.
+    We read it from the manifest of the folder.
+    """
+    for i, a in enumerate(args[:-1]):
+        if a == "-package-name":
+            return args[i + 1]
+    return None
 
 
-def move_args(args, from_root, to_root):
-    """Rewrite a command line as if it ran in another root folder."""
-    src_pkg, dst_pkg = package_name(from_root), package_name(to_root)
+def move_args(args, from_root, to_root, package=None):
+    """Rewrite a command line as if it ran in another root folder.
+
+    `package` is the `-package-name` of that folder. With None, the option stays as it is.
+    """
     out = []
     for i, a in enumerate(args):
-        if i > 0 and args[i - 1] == "-package-name" and a == src_pkg:
-            a = dst_pkg
+        if package is not None and i > 0 and args[i - 1] == "-package-name":
+            a = package
         out.append(a.replace(from_root, to_root))
     return out

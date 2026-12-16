@@ -11,6 +11,19 @@ from .util import copy, read, write
 
 TABLE = Table()
 SWIFTC = "/t/usr/bin/swiftc"
+# The `-package-name` that SwiftPM (Swift 6.3) gave to these folder names.
+# We read them from real manifests, we did not compute them.
+PACKAGE_NAMES = {
+    "wt-a": "wt_a",
+    "wt-b": "wt_b",
+    "wt.b": "wt_b",
+    "Wt.A-b": "wt_a_b",
+    "with space": "with_space",
+    "x+y": "x_y",
+    "1wt-b": "_wt_b",
+    "12-ab": "_2_ab",
+    "wt-é": "wt_é",
+}
 
 
 def make_root(base, name, extra=()):
@@ -22,7 +35,7 @@ def make_root(base, name, extra=()):
         "-output-file-map", build + "/output-file-map.json",
         "-incremental", "-c", "@" + build + "/sources",
         "-I", root + "/.build/debug/Modules",
-        "-package-name", argshash.package_name(root),
+        "-package-name", PACKAGE_NAMES[name],
         "-enable-incremental-file-hashing",
     ] + list(extra)
     write(os.path.join(root, ".build", "debug.yaml"),
@@ -60,6 +73,24 @@ class FixHashes(unittest.TestCase):
         self.assertEqual(data.count(new_hash.encode()), 1)
         self.assertEqual(data.count(old_hash.encode()), 0)
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "already right")])
+
+    def test_folder_names_that_swiftpm_changes_are_patched(self):
+        for name in ("wt.b", "Wt.A-b", "with space", "x+y", "1wt-b", "12-ab", "wt-é"):
+            with self.subTest(new=name):
+                base = os.path.realpath(tempfile.mkdtemp())
+                old, old_args = make_root(base, "wt-a")
+                new, _ = make_root(base, name)
+                write_priors(old, old_args)
+                self.clone_record(old, new)
+                self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
+
+    def test_a_donor_folder_that_swiftpm_changed_is_patched(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, old_args = make_root(base, "Wt.A-b")
+        new, _ = make_root(base, "wt-b")
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
 
     def test_dry_run_changes_nothing(self):
         old, old_args = make_root(self.base, "wt-a")
@@ -99,6 +130,37 @@ class Checks(unittest.TestCase):
         os.makedirs(new)
         with self.assertRaises(restore.RestoreError):
             restore.restore(old, new, ["-Xswiftc", "-DX"])
+
+    def test_same_characters_but_different_bytes_is_refused_before_anything_is_copied(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, _ = make_root(base, "wt-é")  # 4 characters, 5 bytes
+        new = os.path.join(base, "wt-b")  # 4 characters, 4 bytes
+        os.makedirs(new)
+        with self.assertRaisesRegex(restore.RestoreError, r"differ in length \(\d+ and \d+ bytes\)"):
+            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
+        self.assertFalse(os.path.exists(os.path.join(new, ".build")))
+
+    def test_a_symlinked_build_folder_in_old_is_refused(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, _ = make_root(base, "wt-a")
+        elsewhere = os.path.join(base, "elsewhere")
+        os.rename(os.path.join(old, ".build"), elsewhere)
+        os.symlink(elsewhere, os.path.join(old, ".build"))
+        new = os.path.join(base, "wt-b")
+        os.makedirs(new)
+        with self.assertRaisesRegex(restore.RestoreError, "symlink"):
+            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
+        self.assertFalse(os.path.lexists(os.path.join(new, ".build")))
+
+    def test_a_symlinked_build_folder_in_new_is_refused(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        old, _ = make_root(base, "wt-a")
+        new = os.path.join(base, "wt-b")
+        os.makedirs(new)
+        os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
+        with self.assertRaisesRegex(restore.RestoreError, "symlink"):
+            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
+        self.assertFalse(os.path.exists(os.path.join(base, "nowhere")))
 
     def test_old_build_without_the_hashing_flag_is_a_problem(self):
         base = os.path.realpath(tempfile.mkdtemp())

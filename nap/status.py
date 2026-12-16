@@ -2,7 +2,7 @@
 import os
 import subprocess
 
-from . import flags as flags_mod, manifest
+from . import flags as flags_mod, manifest, relocate
 from .restore import check_old_build
 
 
@@ -15,10 +15,11 @@ def status(old, new, configuration="debug"):
     """Return a list of lines about OLD as a donor for NEW."""
     old, new = os.path.realpath(old), os.path.realpath(new)
     lines = []
-    if len(old) == len(new):
-        lines.append("ok: the root paths have the same length (%d)" % len(old))
+    problem = relocate.root_problem(old, new)
+    if problem:
+        lines.append("PROBLEM: " + problem)
     else:
-        lines.append("PROBLEM: the root paths differ in length (%d and %d)" % (len(old), len(new)))
+        lines.append("ok: the root paths have the same length (%d bytes)" % len(os.fsencode(old)))
     if os.path.exists(os.path.join(new, ".build")):
         lines.append("note: NEW has a .build folder. `restore` needs NEW without one.")
     for p in check_old_build(old, configuration):

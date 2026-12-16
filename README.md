@@ -148,10 +148,18 @@ Other facts from the same test:
   the file time from the donor to every source file that has the same bytes.
   Changed files keep their own time, so they always compile. The copy reads
   all source files of both worktrees once (a second for 50 MB).
-- **The root paths must have the same length.** The tool replaces the old path
-  by the new path in binary files, and no offset may move. A symlink does not
-  help: SwiftPM resolves it to the real path. `nap new` solves this for
-  new worktrees: it picks a folder name of the right length.
+- **The root paths must have the same length in bytes.** The tool replaces the
+  old path by the new path in binary files, and no offset may move. A symlink
+  does not help: SwiftPM resolves it to the real path. `nap new` solves this
+  for new worktrees: it picks a folder name of the right length.
+- **Non-ASCII characters must be in the part that both paths share.**
+  `/Users/jörg/work/wt-a` and `/Users/jörg/work/wt-b` are fine. If the two
+  paths differ at a non-ASCII character, `nap` refuses. Clang stores such a
+  byte in more bits than an ASCII byte in its module files, so the two paths
+  do not swap in place.
+- **`.build` must be a real folder, not a symlink.** A copy of a symlink points
+  to the same folder, so the new worktree would share the build of the donor.
+  `restore` refuses a symlink in OLD or NEW.
 - **On Swift 6.3 and newer, the donor must be built with `-Xswiftc -enable-incremental-file-hashing`.**
   `nap build` adds the flag. If you build with plain `swift build`, add it yourself.
 - **Same flags, same toolchain, same machine.** A different flag changes the

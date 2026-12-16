@@ -12,7 +12,7 @@ import sys
 import tempfile
 import unittest
 
-from nap import doctor, flags, restore, swift, trim
+from nap import doctor, flags, relocate, restore, swift, trim
 
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
 # nap needs a swift-driver that knows -enable-incremental-file-hashing (Swift 6.3, Xcode 26).
@@ -214,6 +214,88 @@ class AnyToolchain(unittest.TestCase):
         self.assertRegex(out, r"Skipping input:.*A\.swift")
         self.assertRegex(out, r"Scheduling changed input.*B\.swift")
         self.assertEqual(run_tool(b), "4")  # 1 + 3: the changed file is in the binary
+
+
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class FolderNames(unittest.TestCase):
+    """Folder names that SwiftPM changes when it makes the `-package-name`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor)
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def test_a_restore_into_such_a_folder_patches_every_module(self):
+        # SwiftPM gives these folders the package names wt_b, _t_b and wt_b.
+        for name in ("wt.b", "1t-b", "Wt B"):
+            with self.subTest(name=name):
+                root = os.path.join(self.base, name)
+                write_package(root)
+                result = restore.restore(self.donor, root, log=quiet)
+                self.assertTrue(result)
+                self.assertEqual({s for _, s in result}, {"patched"}, result)
+
+    def test_the_build_after_such_a_restore_does_not_start_again(self):
+        root = os.path.join(self.base, "wt.c")
+        write_package(root)
+        restore.restore(self.donor, root, log=quiet)
+        out = build(root, VERBOSE)
+        self.assertNotIn("different arguments", out)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
+
+
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class NonAsciiRoot(unittest.TestCase):
+    """A root path with a non-ASCII character in the part that both worktrees share."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        os.makedirs(os.path.join(cls.base, "jörg"))
+        cls.donor = os.path.join(cls.base, "jörg", "wt-a")
+        write_package(cls.donor)
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    @staticmethod
+    def module_files_with(root, folder):
+        """How many `.pcm` files under FOLDER hold ROOT in their first 256 KiB, as a VBR6 bit string."""
+        bits = relocate.vbr6_bits(root)
+        count = 0
+        for dirpath, _dirs, names in os.walk(folder):
+            for name in names:
+                if name.endswith(".pcm"):
+                    with open(os.path.join(dirpath, name), "rb") as f:
+                        data = f.read()
+                    if relocate.find_bits(data, bits, relocate.PCM_HEADER):
+                        count += 1
+        return count
+
+    def test_the_root_in_module_files_is_replaced(self):
+        new = os.path.join(self.base, "jörg", "wt-b")
+        write_package(new)
+        before = self.module_files_with(self.donor, os.path.join(self.donor, ".build"))
+        self.assertGreater(before, 0)  # clang stores the root in its module files
+        result = restore.restore(self.donor, new, log=quiet)
+        self.assertEqual({s for _, s in result}, {"patched"}, result)
+        self.assertEqual(self.module_files_with(self.donor, os.path.join(new, ".build")), 0)
+        self.assertEqual(self.module_files_with(new, os.path.join(new, ".build")), before)
+
+    def test_a_pair_with_a_non_ascii_character_in_the_part_that_differs_is_refused(self):
+        new = os.path.join(self.base, "jörg", "wt-é")
+        write_package(new)
+        with self.assertRaises(restore.RestoreError):
+            restore.restore(self.donor, new, log=quiet)
+        self.assertFalse(os.path.exists(os.path.join(new, ".build")))
 
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
