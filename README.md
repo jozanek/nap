@@ -177,6 +177,10 @@ Other facts from the same test:
   `nap build` and `nap test`: they always use the saved flags.
 - **Only the SwiftPM native build system, debug builds.** Release builds,
   `xcodebuild` and Xcode projects are not tested.
+- **Swift modules only.** A C, C++ or Objective-C target compiles again after
+  a restore. Clang keeps no state between builds, and its command line holds
+  the new root path. In a test with a small C target, the build after a
+  restore compiled the C file and skipped the Swift files.
 - **Same APFS volume.** The clone needs both folders on one volume.
 - **File times.** If you change a file but keep its old file time (for
   example with `cp -p` or `rsync -t`), swift-driver does not see the change.

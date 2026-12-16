@@ -134,7 +134,7 @@ class Checks(unittest.TestCase):
         new = os.path.join(base, "wt-bb")
         os.makedirs(new)
         with self.assertRaises(restore.RestoreError):
-            restore.restore(old, new, ["-Xswiftc", "-DX"])
+            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
 
     def test_same_characters_but_different_bytes_is_refused_before_anything_is_copied(self):
         base = os.path.realpath(tempfile.mkdtemp())
@@ -175,6 +175,24 @@ class Checks(unittest.TestCase):
         self.assertTrue(restore.check_old_build(old, hashing=True))
         # A toolchain without file hashing does not need the flag.
         self.assertEqual(restore.check_old_build(old, hashing=False), [])
+
+    def test_a_folder_without_a_manifest_is_a_problem(self):
+        old = tempfile.mkdtemp()
+        problems = restore.check_old_build(old, hashing=False)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("debug.yaml does not exist", problems[0])
+        self.assertIn("release.yaml does not exist", restore.check_old_build(old, "release", hashing=False)[0])
+
+    def test_a_file_in_place_of_old_is_a_problem(self):
+        old = os.path.join(tempfile.mkdtemp(), "a-file")
+        write(old, "x", "w")
+        self.assertIn("does not exist", restore.check_old_build(old, hashing=False)[0])
+
+    def test_a_manifest_without_swift_compile_commands_is_a_problem(self):
+        old = tempfile.mkdtemp()
+        os.makedirs(os.path.join(old, ".build"))
+        write(os.path.join(old, ".build", "debug.yaml"), "commands:\n", "w")
+        self.assertEqual(restore.check_old_build(old, hashing=False), ["no Swift compile commands in the manifest"])
 
 
 class WithRoots(unittest.TestCase):

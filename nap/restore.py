@@ -101,9 +101,10 @@ def check_old_build(old, configuration="debug", hashing=None):
     use_hashing = swift.supports_hashing() if hashing is None else hashing
     problems = []
     path = manifest.manifest_path(old, configuration)
-    if not os.path.exists(path):
+    try:
+        commands = list(manifest.compile_commands(path))
+    except manifest.NoManifest:
         return ["%s does not exist. Build OLD first." % path]
-    commands = list(manifest.compile_commands(path))
     if not commands:
         problems.append("no Swift compile commands in the manifest")
     if use_hashing and any(HASHING_FLAG not in c for c in commands):

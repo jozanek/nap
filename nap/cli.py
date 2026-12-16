@@ -54,8 +54,13 @@ def cmd_new(args):
 
 
 def _no_build(args, error):
-    print("error: %s does not exist. Build %s first with `nap build %s`." % (error.path, args.root, args.root),
-          file=sys.stderr)
+    if args.configuration == "release":
+        # `nap build` saves the flags that it gets, so `-c release` would replace the saved flags.
+        advice = ("Make a release build of %s first. `nap build %s -- -c release` makes one, "
+                  "but it also replaces the saved flags of %s." % (args.root, args.root, args.root))
+    else:
+        advice = "Build %s first with `nap build %s`." % (args.root, args.root)
+    print("error: %s does not exist. %s" % (error.path, advice), file=sys.stderr)
     return 2
 
 

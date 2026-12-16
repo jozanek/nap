@@ -35,6 +35,11 @@ class FitName(unittest.TestCase):
         name = worktree.fit_name("a b/c:d*e", 20)
         self.assertRegex(name, r"^[A-Za-z0-9._-]+$")
 
+    def test_the_error_for_a_long_parent_says_how_much_shorter_it_must_be(self):
+        # With a parent that is longer than the folder of the donor, the room for the name is below 0.
+        with self.assertRaisesRegex(worktree.WorktreeError, r"room for only 0\. .*--parent that is 11 characters shorter"):
+            worktree.fit_name("fix", -3)
+
     def test_a_donor_name_that_is_too_short_is_refused(self):
         with self.assertRaises(worktree.WorktreeError):
             worktree.fit_name("fix", 5)
