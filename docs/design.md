@@ -17,13 +17,21 @@ new folder.
 ### 1. The paths inside the files
 
 `relocate.py` replaces the old root path by the new one in every file. The
-two paths must have the same length, so no offset moves.
+two paths must have the same length in bytes, so no offset moves.
 
 Normal text is easy. Clang module files (`.pcm`) are not. They are LLVM
-bitstreams. A string is stored as one number per character, 6 bits at a
+bitstreams. A string is stored as one number per byte, 6 bits at a
 time ("VBR6"), and it does not start on a byte border. A byte search does
 not find it. So `relocate.py` also searches the first 256 KiB of each `.pcm`
 file as a bit string.
+
+The number of a byte is the value of a signed `char`. An ASCII byte takes 12
+bits. A byte of 0x80 or more is a negative number, so it becomes a 64-bit
+number and takes 78 bits. We saw this in a real file: the byte 0xC3 of "é" is
+stored as 0xffffffffffffffc3. So the two bit patterns must have the same
+length too, and two paths of the same byte length can still differ in bits.
+`relocate.root_problem()` checks both lengths. A path with the same non-ASCII
+characters in both roots (a home folder like `/Users/jörg`) works.
 
 Each `.pcm` file has a 20-byte signature that covers these paths, and the
 files that import it store this signature. We do not change the signatures.
@@ -42,7 +50,9 @@ swift-driver writes one hash of its command line into each module's
 "Incremental compilation has been disabled, because different arguments were
 passed to the compiler" and compiles every file. The hash contains the root
 path and `-package-name` (SwiftPM sets it from the folder name), so it always
-changes in a new folder.
+changes in a new folder. The rule for the name has many cases: lowercase, `_`
+for every odd character, and `_` for a leading digit (`wt.b` gives `wt_b`,
+`12-ab` gives `_2_ab`). We do not compute it. We read it from the manifests.
 
 The formula, from `BuildRecordArguments.computeHash` in swift-driver:
 
@@ -117,7 +127,8 @@ For each module, `fix_hashes` computes two hashes:
 
 - `mine`: the hash of the new command line.
 - `theirs`: the hash of the new command line after we move it back to the old
-  root path (root path and `-package-name`).
+  root path (root path and `-package-name`). The old `-package-name` comes from
+  the manifest of the old folder.
 
 If the build record holds `theirs`, the new command line is the old one in a
 new folder. We replace `theirs` by `mine`. If it does not, something else
@@ -166,7 +177,11 @@ about 19 MiB. They cost nothing: SwiftPM copies them as APFS clones.
   depend on the root path. The names then change length, and almost no block
   is shared.
 - **Roots of different length.** Offsets in `.pcm`, `.swiftmodule` and Mach-O
-  files would move.
+  files would move. This includes roots that have the same byte length but
+  differ at a non-ASCII character: the bit patterns in `.pcm` files differ in
+  length.
+- **A symlink as `.build`.** `cp` copies the link. The new worktree then shares
+  the build folder of the donor, and `relocate` would patch the donor.
 - **Copying file times** from the donor. It hides real changes (see above).
 
 ## How we measured disk use
