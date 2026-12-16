@@ -5,7 +5,7 @@ from . import __version__, doctor as doctor_mod, manifest, options, restore as r
 from . import status as status_mod, trim as trim_mod, worktree
 
 
-def split_at_dashes(argv):
+def _split_at_dashes(argv):
     """Split ARGV at the first `--`. Return (our arguments, the flags for swift after it)."""
     if "--" in argv:
         i = argv.index("--")
@@ -168,7 +168,7 @@ def main(argv=None):
     sp.add_argument("out")
     sp.set_defaults(func=cmd_gen_options)
 
-    own, args_for_swift = split_at_dashes(sys.argv[1:] if argv is None else list(argv))
+    own, args_for_swift = _split_at_dashes(sys.argv[1:] if argv is None else list(argv))
     args = p.parse_args(own)
     if args_for_swift and not getattr(args, "takes_flags", False):
         p.error("`%s` takes no flags after `--`" % args.command)

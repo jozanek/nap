@@ -79,7 +79,7 @@ class Options(unittest.TestCase):
 class Errors(unittest.TestCase):
     """A known error is one line on stderr and exit code 2, never a traceback."""
 
-    def test_errors_of_restore_new_and_test(self):
+    def test_a_known_error_is_one_line(self):
         for argv, module, name, error in (
             (["restore", "a", "b"], restore_mod, "restore", restore_mod.RestoreError("no good")),
             (["new", "a", "br"], worktree, "new_worktree", worktree.WorktreeError("no good")),
