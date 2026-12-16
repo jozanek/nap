@@ -24,6 +24,15 @@ class RestoreError(Exception):
     pass
 
 
+def _package_names(root, configuration):
+    """The `-package-name` of each module in the manifest of ROOT. Empty if ROOT has no manifest."""
+    try:
+        commands = list(manifest.compile_commands(manifest.manifest_path(root, configuration)))
+    except manifest.NoManifest:
+        return {}
+    return {manifest.module_name(argv[1:]): argshash.package_name(argv[1:]) for argv in commands}
+
+
 def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     """Put the right arguments hash into the build records of NEW.
 
@@ -34,10 +43,13 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     Otherwise the command line changed, and we leave the record alone. The
     compiler then builds that module again. This is slow but correct.
 
+    Moving back needs OLD's `-package-name`. We read it from OLD's manifest.
+
     Returns a list of (module, status). Status is one of "patched",
     "already right", "command line changed", "no build record", "unknown option".
     """
     table = table or Table()
+    old_packages = _package_names(old, configuration)
     result = []
     for argv in manifest.compile_commands(manifest.manifest_path(new, configuration)):
         swiftc, args = argv[0], argv[1:]
@@ -49,7 +61,8 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
         driver = argshash.swift_driver_path(swiftc)
         try:
             mine = argshash.compute_hash(table, args, driver)
-            theirs = argshash.compute_hash(table, argshash.move_args(args, new, old), driver)
+            moved = argshash.move_args(args, new, old, old_packages.get(module))
+            theirs = argshash.compute_hash(table, moved, driver)
         except argshash.ParseError:
             result.append((module, "unknown option"))
             continue
@@ -116,10 +129,13 @@ def restore(old, new, raw_flags=None, build_tests=True, force=False, configurati
         build_tests, args = saved
     if old == new:
         raise RestoreError("OLD and NEW are the same folder")
-    if len(old) != len(new):
-        raise RestoreError(
-            "the root paths differ in length (%d and %d). Both must have the same length." % (len(old), len(new))
-        )
+    problem = relocate.root_problem(old, new)
+    if problem:
+        raise RestoreError(problem)
+    for root in (old, new):
+        # A copy of a symlink is a symlink. Then NEW would share the folder of OLD, and we would patch it.
+        if os.path.islink(os.path.join(root, ".build")):
+            raise RestoreError("%s/.build is a symlink. Use a real folder." % root)
     if not os.path.isdir(os.path.join(old, ".build")):
         raise RestoreError("%s/.build does not exist" % old)
     if not os.path.isdir(new):

@@ -13,7 +13,7 @@ import os
 import re
 import subprocess
 
-from . import flags as flags_mod, restore as restore_mod, swift
+from . import flags as flags_mod, relocate, restore as restore_mod, swift
 
 MIN_NAME = 8
 
@@ -87,10 +87,14 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     problems = restore_mod.check_old_build(donor)
     if problems and not force:
         raise WorktreeError("\n".join(problems) + "\nUse --force to go on.")
-    name = fit_name(branch, len(donor) - len(parent) - 1)
+    # The name is ASCII, so its length in characters is its length in bytes.
+    name = fit_name(branch, len(os.fsencode(donor)) - len(os.fsencode(parent)) - 1)
     path = os.path.join(parent, name)
     if os.path.exists(path):
         raise WorktreeError("%s exists already" % path)
+    problem = relocate.root_problem(donor, path)
+    if problem:
+        raise WorktreeError(problem)
     exists = subprocess.run(
         ["git", "-C", donor, "show-ref", "--verify", "--quiet", "refs/heads/" + branch]
     ).returncode == 0
