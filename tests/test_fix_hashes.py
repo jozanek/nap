@@ -181,7 +181,8 @@ class Checks(unittest.TestCase):
         problems = restore.check_old_build(old, hashing=False)
         self.assertEqual(len(problems), 1)
         self.assertIn("debug.yaml does not exist", problems[0])
-        self.assertIn("release.yaml does not exist", restore.check_old_build(old, "release", hashing=False)[0])
+        problems = restore.check_old_build(old, configuration="release", hashing=False)
+        self.assertIn("release.yaml does not exist", problems[0])
 
     def test_a_file_in_place_of_old_is_a_problem(self):
         old = os.path.join(tempfile.mkdtemp(), "a-file")
