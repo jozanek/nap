@@ -121,13 +121,11 @@ class NoBuild(unittest.TestCase):
         self.assertIn("`nap build %s`" % self.root, err)
 
     def test_a_release_build_needs_the_release_flag(self):
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            code = cli.main(["doctor", self.root, "--configuration", "release"])
+        code, _, err = run_cli("doctor", self.root, "--configuration", "release")
         self.assertEqual(code, 2)
-        self.assertIn("release.yaml does not exist", err.getvalue())
-        self.assertIn("`nap build %s -- -c release`" % self.root, err.getvalue())
-        self.assertIn("replaces the saved flags", err.getvalue())
+        self.assertIn("release.yaml does not exist", err)
+        self.assertIn("`nap build %s -- -c release`" % self.root, err)
+        self.assertIn("replaces the saved flags", err)
 
 
 if __name__ == "__main__":
