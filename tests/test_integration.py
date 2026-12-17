@@ -45,12 +45,70 @@ FILES = {
 VERBOSE = ["-Xswiftc", "-v", "-Xswiftc", "-driver-show-incremental"]
 
 
-def write_package(root, overrides=None):
-    for name, text in dict(FILES, **(overrides or {})).items():
+# A package with a C target. Its folder is next to the donor, so clang stores its paths in module files.
+LIBRARY = {
+    "Package.swift": (
+        "// swift-tools-version: 5.9\nimport PackageDescription\n"
+        'let package = Package(name: "Lib", products: [.library(name: "CLib", targets: ["CLib"])], '
+        'targets: [.target(name: "CLib")])\n'
+    ),
+    "Sources/CLib/include/CLib.h": "int clib(void);\n",
+    "Sources/CLib/clib.c": '#include "CLib.h"\nint clib(void) { return 4; }\n',
+}
+# The tiny package with a dependency on LIBRARY in the folder `../wt-a lib`.
+USES_LIBRARY = {
+    "Package.swift": """// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(
+    name: "Tiny",
+    dependencies: [.package(path: "../wt-a lib")],
+    targets: [
+        .target(name: "Tiny", dependencies: [.product(name: "CLib", package: "wt-a lib")]),
+        .executableTarget(name: "tiny-cli", dependencies: ["Tiny"]),
+        .testTarget(name: "TinyTests", dependencies: ["Tiny"]),
+    ]
+)
+""",
+    "Sources/Tiny/A.swift": "import CLib\npublic func a() -> Int { Int(clib()) - 3 }\n",
+}
+
+
+def write_files(root, files):
+    for name, text in files.items():
         path = os.path.join(root, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w") as f:
             f.write(text)
+
+
+def write_package(root, overrides=None):
+    write_files(root, dict(FILES, **(overrides or {})))
+
+
+def files_with(root, folder):
+    """How many files under FOLDER hold the bytes of ROOT."""
+    count = 0
+    for dirpath, _dirs, names in os.walk(folder):
+        for name in names:
+            path = os.path.join(dirpath, name)
+            if not os.path.islink(path):
+                with open(path, "rb") as f:
+                    count += os.fsencode(root) in f.read()
+    return count
+
+
+def module_files_with(root, folder):
+    """How many `.pcm` files under FOLDER hold ROOT in their first 256 KiB, as a VBR6 bit string."""
+    bits = relocate.vbr6_bits(root)
+    count = 0
+    for dirpath, _dirs, names in os.walk(folder):
+        for name in names:
+            if name.endswith(".pcm"):
+                with open(os.path.join(dirpath, name), "rb") as f:
+                    data = f.read()
+                if relocate.find_bits(data, bits, relocate.PCM_HEADER):
+                    count += 1
+    return count
 
 
 def build(root, extra=()):
@@ -261,29 +319,15 @@ class NonAsciiRoot(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.base, ignore_errors=True)
 
-    @staticmethod
-    def module_files_with(root, folder):
-        """How many `.pcm` files under FOLDER hold ROOT in their first 256 KiB, as a VBR6 bit string."""
-        bits = relocate.vbr6_bits(root)
-        count = 0
-        for dirpath, _dirs, names in os.walk(folder):
-            for name in names:
-                if name.endswith(".pcm"):
-                    with open(os.path.join(dirpath, name), "rb") as f:
-                        data = f.read()
-                    if relocate.find_bits(data, bits, relocate.PCM_HEADER):
-                        count += 1
-        return count
-
     def test_the_root_in_module_files_is_replaced(self):
         new = os.path.join(self.base, "jörg", "wt-b")
         write_package(new)
-        before = self.module_files_with(self.donor, os.path.join(self.donor, ".build"))
+        before = module_files_with(self.donor, os.path.join(self.donor, ".build"))
         self.assertGreater(before, 0)  # clang stores the root in its module files
         result = restore.restore(self.donor, new, log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"}, result)
-        self.assertEqual(self.module_files_with(self.donor, os.path.join(new, ".build")), 0)
-        self.assertEqual(self.module_files_with(new, os.path.join(new, ".build")), before)
+        self.assertEqual(module_files_with(self.donor, os.path.join(new, ".build")), 0)
+        self.assertEqual(module_files_with(new, os.path.join(new, ".build")), before)
 
     def test_a_pair_with_a_non_ascii_character_in_the_part_that_differs_is_refused(self):
         new = os.path.join(self.base, "jörg", "wt-é")
@@ -291,6 +335,38 @@ class NonAsciiRoot(unittest.TestCase):
         with self.assertRaises(restore.RestoreError):
             restore.restore(self.donor, new, log=quiet)
         self.assertFalse(os.path.exists(os.path.join(new, ".build")))
+
+
+@unittest.skipUnless(SLOW and HASHING, "set NAP_SLOW=1 (needs macOS and Swift 6.3 or newer)")
+class SiblingFolder(unittest.TestCase):
+    """A dependency in a folder next to the donor, whose name starts with the donor's name: `wt-a lib`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.lib = os.path.join(cls.base, "wt-a lib")
+        write_files(cls.lib, LIBRARY)
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor, USES_LIBRARY)
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def test_paths_in_the_sibling_folder_are_not_changed(self):
+        new = os.path.join(self.base, "wt-b")
+        write_package(new, USES_LIBRARY)
+        donor_build, new_build = os.path.join(self.donor, ".build"), os.path.join(new, ".build")
+        before = (files_with(self.lib, donor_build), module_files_with(self.lib, donor_build))
+        self.assertGreater(min(before), 0)  # the build stores the library's path in bytes and in module files
+        result = restore.restore(self.donor, new, log=quiet)
+        self.assertEqual({s for _, s in result}, {"patched"}, result)
+        self.assertEqual((files_with(self.lib, new_build), module_files_with(self.lib, new_build)), before)
+        wrong = os.path.join(self.base, "wt-b lib")
+        self.assertEqual((files_with(wrong, new_build), module_files_with(wrong, new_build)), (0, 0))
+        out = build(new, VERBOSE)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
 
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
