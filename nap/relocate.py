@@ -12,17 +12,27 @@ Two kinds of text need care:
   The patterns of the two paths must have the same length in bits too.
   See `vbr6_bits()` for why this is not the same as the same length in bytes.
 
+We replace the root only where its path ends: before `/`, a quote, a control
+byte (such as `\\0` or a newline), or the end of the data. Any other byte can
+go on with a longer name in the same folder: `/wt/a` is not the root in
+`/wt/a b`, `/wt/a+1` or `/wt/aé`. In a module file, the same rule applies to
+the character after the bit pattern.
+
 A file is patched in place and only the 4 KiB blocks that change are written.
 On APFS a cloned file keeps sharing all other blocks with the original.
 The file time is kept.
 """
 import os
-import re
 
 BLOCK = 4096
 PCM_HEADER = 256 * 1024
-# Do not match a longer name that starts with the root (`/wt/a` in `/wt/ab`).
-_NAME_CHAR = rb"(?![A-Za-z0-9_.\-])"
+# The bytes before which a path can end. A real build has only "/", "\0" and '"' after the root.
+_PATH_END = frozenset(b"/\"'\x7f" + bytes(range(32)))
+
+
+def _ends_path(byte):
+    """Can a path end before BYTE? None: the data ends, or no character follows."""
+    return byte is None or byte in _PATH_END
 
 
 def vbr6_bits(path):
@@ -75,18 +85,63 @@ def set_bits(buf, offset, bits):
             buf[byte] &= ~(1 << bit) & 0xFF
 
 
+def vbr6_char(data, offset):
+    """Read the VBR6 number at bit OFFSET as a character, the opposite of `vbr6_bits()`.
+
+    Return the byte. Return None if the data ends first, or if the number is not
+    a character (the string has ended and other data follows).
+    """
+    value = 0
+    for k in range(13):  # a byte takes at most 13 chunks
+        if offset + 6 > 8 * len(data):
+            return None
+        chunk = 0
+        for i in range(6):
+            byte, bit = divmod(offset + i, 8)
+            chunk |= (data[byte] >> bit & 1) << i
+        offset += 6
+        value |= (chunk & 31) << (5 * k)
+        if not chunk & 32:
+            break
+    else:
+        return None
+    if value < 128:
+        return value
+    if (1 << 64) - 128 <= value < 1 << 64:
+        return value & 0xFF
+    return None
+
+
 def patch_file(path, old, new, old_bits, new_bits, bit_limit):
-    """Patch one file in place. Return (byte replacements, bit replacements)."""
+    """Patch one file in place. Return (byte replacements, bit replacements).
+
+    The old and the new pattern must have the same length, so no offset moves.
+    """
+    if not old:
+        raise ValueError("the pattern is empty")
+    if len(old) != len(new):
+        raise ValueError("the patterns differ in length (%d and %d bytes)" % (len(old), len(new)))
+    if len(old_bits) != len(new_bits):
+        raise ValueError("the bit patterns differ in length (%d and %d bits)" % (len(old_bits), len(new_bits)))
     with open(path, "rb") as f:
         data = f.read()
-    pattern = re.compile(re.escape(old) + _NAME_CHAR)
-    raw = len(pattern.findall(data))
-    buf = bytearray(pattern.sub(lambda m: new, data)) if raw else bytearray(data)
+    buf = bytearray(data)
+    raw = 0
+    i = data.find(old)
+    while i >= 0:
+        end = i + len(old)
+        if _ends_path(data[end] if end < len(data) else None):
+            buf[i:end] = new
+            raw += 1
+            i = data.find(old, end)
+        else:
+            i = data.find(old, i + 1)
     bit = 0
     if bit_limit:
         for offset in find_bits(bytes(buf), old_bits, bit_limit):
-            set_bits(buf, offset, new_bits)
-            bit += 1
+            if _ends_path(vbr6_char(buf, offset + len(old_bits))):
+                set_bits(buf, offset, new_bits)
+                bit += 1
     if buf == data:
         return 0, 0
     with open(path, "r+b") as f:

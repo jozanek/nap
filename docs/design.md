@@ -33,6 +33,21 @@ length too, and two paths of the same byte length can still differ in bits.
 `relocate.root_problem()` checks both lengths. A path with the same non-ASCII
 characters in both roots (a home folder like `/Users/jörg`) works.
 
+`relocate.py` replaces only a whole root path. A folder next to the worktree
+can have a longer name that starts with the root, for example a local package
+in `/wt/a lib` next to `/wt/a`. Its paths must stay. So the root must end
+where a path can end: before `/`, a quote, a control byte (such as `\0` or a
+newline), or at the end of the data. Any other byte can go on with a longer
+name: a letter, a space, punctuation or a non-ASCII byte. In a `.pcm` file,
+`relocate.py` reads the VBR6 number after the bit pattern and applies the same
+rule. A number that is not a character means that the string has ended.
+
+We measured what follows the root in a real build of the test package. In
+bytes, it is only `/`, `\0` or `"`. In module files, it is only `/` or a number
+that is not a character. So the rule replaces every root in that build. A root
+before a space is not replaced. A space can end a path in a command line, but
+SwiftPM quotes each argument, and we did not see this case.
+
 Each `.pcm` file has a 20-byte signature that covers these paths, and the
 files that import it store this signature. We do not change the signatures.
 It is fine: every file in the module graph comes from the same donor build,
