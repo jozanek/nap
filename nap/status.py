@@ -20,9 +20,10 @@ def status(old, new, configuration="debug"):
         lines.append("PROBLEM: " + problem)
     else:
         lines.append("ok: the root paths have the same length (%d bytes)" % len(os.fsencode(old)))
-    for name, folder in (("OLD", old), ("NEW", new)):
-        if os.path.islink(os.path.join(folder, ".build")):
-            lines.append("PROBLEM: %s/.build is a symlink. `restore` needs a real folder." % name)
+    for folder in (old, new):
+        problem = relocate.build_problem(os.path.join(folder, ".build"))
+        if problem:
+            lines.append("PROBLEM: " + problem)
     if os.path.exists(os.path.join(new, ".build")):
         lines.append("note: NEW has a .build folder. `restore` needs NEW without one.")
     for p in check_old_build(old, configuration):

@@ -132,6 +132,10 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
     _check_branch(donor, branch)
     start = _commit(donor, base) if base else git(donor, "rev-parse", "HEAD")
+    # --force does not skip this: `restore` refuses a symlink too, but only after we changed git.
+    problem = relocate.build_problem(os.path.join(donor, ".build"))
+    if problem:
+        raise WorktreeError(problem)
     if flags_mod.load(donor) is None:
         raise WorktreeError(
             "%s has no saved flags. Build it with `nap build %s` first." % (donor, donor)

@@ -118,7 +118,7 @@ class Status(unittest.TestCase):
         self.assertIn("no saved flags", text)
 
     def test_a_symlinked_build_folder_is_a_problem(self):
-        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too.
+        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too, in the same words.
         base = os.path.realpath(tempfile.mkdtemp())
         old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         os.makedirs(os.path.join(base, "elsewhere"))
@@ -131,8 +131,8 @@ class Status(unittest.TestCase):
         self.assertEqual(
             [line for line in lines if "symlink" in line],
             [
-                "PROBLEM: OLD/.build is a symlink. `restore` needs a real folder.",
-                "PROBLEM: NEW/.build is a symlink. `restore` needs a real folder.",
+                "PROBLEM: %s/.build is a symlink. Use a real folder." % old,
+                "PROBLEM: %s/.build is a symlink. Use a real folder." % new,
             ],
         )
 

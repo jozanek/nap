@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -161,10 +162,45 @@ class RootProblem(unittest.TestCase):
         self.assertIsNone(relocate.root_problem("/x/wé", "/x/wü"))
 
 
+class BuildProblem(unittest.TestCase):
+    def setUp(self):
+        self.base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
+        self.build = os.path.join(self.base, ".build")
+
+    def test_a_real_folder_is_fine(self):
+        os.makedirs(self.build)
+        self.assertIsNone(relocate.build_problem(self.build))
+
+    def test_a_folder_that_does_not_exist_is_not_a_symlink_problem(self):
+        self.assertIsNone(relocate.build_problem(self.build))
+
+    def test_a_symlink_to_a_folder_is_a_problem_and_the_text_names_the_link(self):
+        os.makedirs(os.path.join(self.base, "elsewhere"))
+        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
+        self.assertEqual(relocate.build_problem(self.build), "%s is a symlink. Use a real folder." % self.build)
+
+    def test_a_symlink_to_nothing_is_a_problem(self):
+        os.symlink(os.path.join(self.base, "nowhere"), self.build)
+        self.assertIn("symlink", relocate.build_problem(self.build))
+
+
 class Relocate(unittest.TestCase):
     def test_different_length_is_refused(self):
         with self.assertRaises(ValueError):
             relocate.relocate(tempfile.mkdtemp(), "/x/wa", "/x/wbb")
+
+    def test_a_symlinked_build_folder_is_refused_and_the_folder_behind_it_is_not_written(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        os.makedirs(os.path.join(base, "elsewhere"))
+        path = os.path.join(base, "elsewhere", "f.d")
+        write(path, b"/x/wa/a.swift")
+        build = os.path.join(base, ".build")
+        os.symlink(os.path.join(base, "elsewhere"), build)
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            relocate.relocate(build, "/x/wa", "/x/wb")
+        self.assertEqual(read(path), b"/x/wa/a.swift")
 
     def test_same_characters_but_different_bytes_is_refused_and_nothing_is_written(self):
         root = tempfile.mkdtemp()

@@ -158,9 +158,20 @@ def root_problem(old_root, new_root):
     return None
 
 
+def build_problem(build):
+    """Say why the build folder BUILD can not be cloned or patched, or return None.
+
+    A symlink is the problem. `cp` copies a symlink as a symlink. Then the new
+    worktree would share the build folder of the donor, and we would patch the donor.
+    """
+    if os.path.islink(build):
+        return "%s is a symlink. Use a real folder." % build
+    return None
+
+
 def relocate(build, old_root, new_root):
     """Patch every file under `build`. Return a dict of counts."""
-    problem = root_problem(old_root, new_root)
+    problem = root_problem(old_root, new_root) or build_problem(build)
     if problem:
         raise ValueError(problem)
     old, new = os.fsencode(old_root), os.fsencode(new_root)
