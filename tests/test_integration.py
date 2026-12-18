@@ -337,7 +337,7 @@ class NonAsciiRoot(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(new, ".build")))
 
 
-@unittest.skipUnless(SLOW and HASHING, "set NAP_SLOW=1 (needs macOS and Swift 6.3 or newer)")
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
 class SiblingFolder(unittest.TestCase):
     """A dependency in a folder next to the donor, whose name starts with the donor's name: `wt-a lib`."""
 

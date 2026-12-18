@@ -48,6 +48,14 @@ that is not a character. So the rule replaces every root in that build. A root
 before a space is not replaced. A space can end a path in a command line, but
 SwiftPM quotes each argument, and we did not see this case.
 
+One bare root can stay. A `.swiftmodule` file stores the `-working-directory`
+argument as a blob, and LLVM fills a blob with `\0` up to a multiple of 4
+bytes. If the root length is a multiple of 4, there is no `\0`, and the first
+byte of the next record follows the root. We saw `h` there, in two
+`.swiftmodule` files and their dSYMs. We found no harm: with the donor folder
+deleted, the build skipped the unchanged files, the tests passed and lldb
+evaluated a Swift expression.
+
 Each `.pcm` file has a 20-byte signature that covers these paths, and the
 files that import it store this signature. We do not change the signatures.
 It is fine: every file in the module graph comes from the same donor build,
