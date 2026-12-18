@@ -144,6 +144,11 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     we copy the file times of unchanged files from OLD to NEW.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
+    # Check the links before the flags. Behind a bad link, the flags are missing, and the error would blame that.
+    for root in (old, new):
+        problem = relocate.build_problem(os.path.join(root, ".build"))
+        if problem:
+            raise RestoreError(problem)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
     saved_tests = True
     if raw_flags:
@@ -166,10 +171,6 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     problem = relocate.root_problem(old, new)
     if problem:
         raise RestoreError(problem)
-    for root in (old, new):
-        problem = relocate.build_problem(os.path.join(root, ".build"))
-        if problem:
-            raise RestoreError(problem)
     if not os.path.isdir(os.path.join(old, ".build")):
         raise RestoreError("%s/.build does not exist" % old)
     if not os.path.isdir(new):
