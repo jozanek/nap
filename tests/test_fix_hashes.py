@@ -12,7 +12,7 @@ from unittest import mock
 from nap import argshash, cli, flags, restore, swift
 from nap.options import Table
 
-from .util import copy, read, write
+from .util import copy, read, warnings_in, write
 
 TABLE = Table()
 SWIFTC = "/t/usr/bin/swiftc"
@@ -222,9 +222,22 @@ class WithRoots(unittest.TestCase):
 
     def restore(self, fail="swift", raw_flags=("-Xswiftc", "-DX"), **kwargs):
         """Run `restore`. The command that FAIL names (`cp` or `swift`) fails."""
+        kwargs.setdefault("log", lambda *_: None)
         with mock.patch.object(restore.subprocess, "run", side_effect=self.fake_run(fail)):
             return restore.restore(self.old, self.new, list(raw_flags) if raw_flags else None,
-                                   hashing=False, log=lambda *_: None, **kwargs)
+                                   hashing=False, **kwargs)
+
+
+SKIP_AS_ROOT = unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
+
+
+def files_under(folder):
+    """The paths of all files under FOLDER, relative to it, sorted."""
+    return sorted(
+        os.path.relpath(os.path.join(dirpath, name), folder)
+        for dirpath, _dirs, names in os.walk(folder)
+        for name in names
+    )
 
 
 class RestoreErrors(WithRoots):
@@ -252,6 +265,65 @@ class RestoreErrors(WithRoots):
             self.restore(fail="cp")
         with self.assertRaisesRegex(restore.RestoreError, "planning the build"):
             self.restore(fail="swift")  # the second run got as far as the plan: no ".build exists already"
+
+    def make_one_folder_that_stays(self):
+        """Add a read-only folder with a file, and 30 folders with a file, to OLD's build. Return the clone's path.
+
+        `cp -p` copies the mode, so `rmtree` can not remove the file in the clone of the read-only folder.
+        The other 30 files show that the cleanup goes on after that error.
+        """
+        build = os.path.join(self.old, ".build")
+        for i in range(30):
+            os.makedirs(os.path.join(build, "n%02d" % i))
+            write(os.path.join(build, "n%02d" % i, "file"), "x", "w")
+        folder = os.path.join(build, "read-only")
+        os.makedirs(folder)
+        write(os.path.join(folder, "file"), "x", "w")
+        os.chmod(folder, 0o500)
+        clone = os.path.join(self.new, ".build")
+
+        def make_writable():
+            for path in (folder, os.path.join(clone, "read-only")):
+                if os.path.isdir(path):
+                    os.chmod(path, 0o700)
+        self.addCleanup(make_writable)
+        return clone
+
+    @SKIP_AS_ROOT
+    def test_a_clone_that_can_not_be_removed_stays_and_the_warning_says_so(self):
+        clone = self.make_one_folder_that_stays()
+        lines = []
+        with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
+            self.restore(fail="swift", log=lines.append)  # the first error is the one we raise
+        self.assertEqual(files_under(clone), [os.path.join("read-only", "file")])  # all else is removed
+        warnings = warnings_in(lines)
+        self.assertEqual(len(warnings), 1, lines)
+        self.assertIn("could not remove " + clone, warnings[0])
+        self.assertIn("Permission denied", warnings[0])
+
+    @SKIP_AS_ROOT
+    def test_a_failed_cleanup_is_reported_after_a_stop_with_ctrl_c_too(self):
+        self.make_one_folder_that_stays()
+        lines = []
+        with mock.patch.object(restore.relocate, "relocate", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.restore(log=lines.append)
+        self.assertEqual(len(warnings_in(lines)), 1, lines)
+
+    def test_a_clone_that_never_existed_is_no_problem(self):
+        lines = []
+        with mock.patch.object(restore, "_run", side_effect=restore.RestoreError("boom")):
+            with self.assertRaisesRegex(restore.RestoreError, "boom"):
+                self.restore(log=lines.append)
+        self.assertEqual(warnings_in(lines), [])
+
+    def test_a_build_folder_in_new_stays_when_the_restore_is_refused(self):
+        build = os.path.join(self.new, ".build")
+        os.makedirs(build)
+        write(os.path.join(build, "keep.txt"), "mine", "w")
+        with self.assertRaisesRegex(restore.RestoreError, "exists already"):
+            self.restore()
+        self.assertEqual(os.listdir(build), ["keep.txt"])
 
     def test_the_command_line_shows_the_error_and_no_traceback(self):
         err = io.StringIO()

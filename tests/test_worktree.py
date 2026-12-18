@@ -7,7 +7,7 @@ from unittest import mock
 
 from nap import flags, restore, swift, worktree
 
-from .util import git
+from .util import git, warnings_in
 
 
 class FitName(unittest.TestCase):
@@ -67,11 +67,63 @@ class WithDonor(unittest.TestCase):
         return git(self.donor, "branch", "--list", "--format=%(refname:short)").splitlines()
 
     def new_worktree(self, branch, **kwargs):
+        kwargs.setdefault("log", lambda *_: None)
         with mock.patch.object(swift, "supports_hashing", return_value=False):
-            return worktree.new_worktree(self.donor, branch, force=True, log=lambda *_: None, **kwargs)
+            return worktree.new_worktree(self.donor, branch, force=True, **kwargs)
 
 
 class NewWorktreeFailure(WithDonor):
+    def failing_git(self, *failing):
+        """A `git` that fails for the command that starts with FAILING, and runs every other command."""
+        real_git = worktree.git
+
+        def run(folder, *args):
+            if args[: len(failing)] == failing:
+                raise worktree.WorktreeError("git %s failed: simulated" % " ".join(args))
+            return real_git(folder, *args)
+        return mock.patch.object(worktree, "git", side_effect=run)
+
+    def failed_restore(self, branch):
+        """Run `new` with a restore that fails. Return the warnings of the rollback."""
+        lines = []
+        with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
+            with self.assertRaisesRegex(restore.RestoreError, "boom"):  # the first error is the one we raise
+                self.new_worktree(branch, log=lines.append)
+        return warnings_in(lines)
+
+    def test_a_failed_worktree_removal_keeps_the_new_branch_and_says_so(self):
+        with self.failing_git("worktree", "remove"):
+            warnings = self.failed_restore("feature/login")
+        self.assertEqual(len(self.worktrees()), 2)
+        self.assertEqual(self.branches(), ["feature/login", "main"])  # we delete the branch only after the worktree
+        self.assertEqual(len(warnings), 2, warnings)
+        self.assertIn(self.worktrees()[1].split()[0], warnings[0])  # the path of the new worktree
+        self.assertIn("`git branch -D feature/login`", warnings[1])  # what the user must do
+
+    def test_a_failed_branch_deletion_names_the_branch(self):
+        with self.failing_git("branch", "-D"):
+            warnings = self.failed_restore("feature/login")
+        self.assertEqual(len(self.worktrees()), 1)
+        self.assertEqual(self.branches(), ["feature/login", "main"])
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("could not delete the new branch", warnings[0])
+        self.assertIn("feature/login", warnings[0])
+        self.assertIn("simulated", warnings[0])
+
+    def test_a_failed_worktree_removal_has_no_branch_warning_when_the_branch_existed(self):
+        git(self.donor, "branch", "feature/login")
+        with self.failing_git("worktree", "remove"):
+            warnings = self.failed_restore("feature/login")
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertEqual(self.branches(), ["feature/login", "main"])
+
+    def test_a_clean_rollback_says_nothing_and_the_same_command_works_again(self):
+        self.assertEqual(self.failed_restore("feature/login"), [])
+        with mock.patch.object(restore, "restore"):
+            path = self.new_worktree("feature/login")
+        self.assertTrue(os.path.isdir(path))
+        self.assertEqual(self.branches(), ["feature/login", "main"])
+
     def test_a_failed_restore_removes_the_worktree_and_the_new_branch(self):
         with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
             with self.assertRaisesRegex(restore.RestoreError, "boom"):

@@ -35,6 +35,22 @@ def _run(argv, what):
         raise RestoreError("%s failed (exit code %d)" % (what, e.returncode)) from None
 
 
+def _remove_clone(clone, log):
+    """Remove the clone of a failed restore. If a part stays, warn and name the folder.
+
+    The first call removes all that it can, and it ignores errors. If the clone is
+    still there, a second call fails at the first error that is left, and we report
+    that error. A folder that stays makes the next restore stop with ".build exists already".
+    """
+    shutil.rmtree(clone, ignore_errors=True)
+    if not os.path.lexists(clone):
+        return
+    try:
+        shutil.rmtree(clone)
+    except OSError as e:
+        log("warning: could not remove %s: %s. Remove it before you try again." % (clone, e))
+
+
 def _package_names(root, configuration):
     """The `-package-name` of each module in the manifest of ROOT. Empty if ROOT has no manifest."""
     try:
@@ -192,7 +208,7 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
         result = fix_hashes(old, new, configuration=configuration)
         flags_mod.save(new, build_tests, args)
     except BaseException:
-        shutil.rmtree(clone, ignore_errors=True)
+        _remove_clone(clone, log)
         raise
     for module, status in result:
         log("   %-28s %s" % (module, status))
