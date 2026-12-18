@@ -105,15 +105,19 @@ def _undo(donor, path, branch, new_branch, log):
     """Remove the worktree that `new_worktree` made, and its branch if we made that too.
 
     If a step fails, warn and name what stays. The error of `git` holds the whole
-    command, so it names the path or the branch. Git does not delete the branch
-    of a worktree, so we do not try that when the worktree stays.
+    command, so it names the path or the branch. We delete the branch only after
+    the worktree is removed. If the removal fails, git can forget the worktree and
+    leave its folder. Then the user must delete the folder and the branch.
     """
     try:
         git(donor, "worktree", "remove", "--force", path)
     except WorktreeError as e:
         log("warning: could not remove the new worktree: %s" % e)
         if new_branch:
-            log("warning: the new branch %s stays, because its worktree stays" % branch)
+            log(
+                "warning: the new branch %s stays. Before you run `nap new` again, "
+                "delete the folder and run `git branch -D %s`." % (branch, branch)
+            )
         return
     if new_branch:
         try:

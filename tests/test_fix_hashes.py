@@ -228,6 +228,18 @@ class WithRoots(unittest.TestCase):
                                    hashing=False, **kwargs)
 
 
+SKIP_AS_ROOT = unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
+
+
+def files_under(folder):
+    """The paths of all files under FOLDER, relative to it, sorted."""
+    return sorted(
+        os.path.relpath(os.path.join(dirpath, name), folder)
+        for dirpath, _dirs, names in os.walk(folder)
+        for name in names
+    )
+
+
 class RestoreErrors(WithRoots):
     """A failed step ends in a RestoreError that says why, and leaves no `.build` in NEW."""
 
@@ -254,12 +266,20 @@ class RestoreErrors(WithRoots):
         with self.assertRaisesRegex(restore.RestoreError, "planning the build"):
             self.restore(fail="swift")  # the second run got as far as the plan: no ".build exists already"
 
-    @unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
-    def test_a_clone_that_can_not_be_removed_stays_and_the_warning_says_so(self):
-        folder = os.path.join(self.old, ".build", "read-only")
+    def make_one_folder_that_stays(self):
+        """Add a read-only folder with a file, and 30 folders with a file, to OLD's build. Return the clone's path.
+
+        `cp -p` copies the mode, so `rmtree` can not remove the file in the clone of the read-only folder.
+        The other 30 files show that the cleanup goes on after that error.
+        """
+        build = os.path.join(self.old, ".build")
+        for i in range(30):
+            os.makedirs(os.path.join(build, "n%02d" % i))
+            write(os.path.join(build, "n%02d" % i, "file"), "x", "w")
+        folder = os.path.join(build, "read-only")
         os.makedirs(folder)
         write(os.path.join(folder, "file"), "x", "w")
-        os.chmod(folder, 0o500)  # `cp -p` copies the mode, and then `rmtree` can not remove "file"
+        os.chmod(folder, 0o500)
         clone = os.path.join(self.new, ".build")
 
         def make_writable():
@@ -267,19 +287,25 @@ class RestoreErrors(WithRoots):
                 if os.path.isdir(path):
                     os.chmod(path, 0o700)
         self.addCleanup(make_writable)
+        return clone
+
+    @SKIP_AS_ROOT
+    def test_a_clone_that_can_not_be_removed_stays_and_the_warning_says_so(self):
+        clone = self.make_one_folder_that_stays()
         lines = []
         with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
             self.restore(fail="swift", log=lines.append)  # the first error is the one we raise
-        self.assertTrue(os.path.exists(os.path.join(clone, "read-only", "file")))
+        self.assertEqual(files_under(clone), [os.path.join("read-only", "file")])  # all else is removed
         warnings = warnings_in(lines)
         self.assertEqual(len(warnings), 1, lines)
         self.assertIn("could not remove " + clone, warnings[0])
         self.assertIn("Permission denied", warnings[0])
 
+    @SKIP_AS_ROOT
     def test_a_failed_cleanup_is_reported_after_a_stop_with_ctrl_c_too(self):
+        self.make_one_folder_that_stays()
         lines = []
-        with mock.patch.object(restore.relocate, "relocate", side_effect=KeyboardInterrupt), \
-                mock.patch.object(restore.shutil, "rmtree", side_effect=PermissionError(13, "Permission denied")):
+        with mock.patch.object(restore.relocate, "relocate", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self.restore(log=lines.append)
         self.assertEqual(len(warnings_in(lines)), 1, lines)

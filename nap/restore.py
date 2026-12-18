@@ -36,10 +36,13 @@ def _run(argv, what):
 
 
 def _remove_clone(clone, log):
-    """Remove the clone of a failed restore. If that fails, warn and name the folder that stays.
+    """Remove the clone of a failed restore. If a part stays, warn and name the folder.
 
-    A folder that stays makes the next restore stop with ".build exists already".
+    The first call removes all that it can, and it ignores errors. If the clone is
+    still there, a second call fails at the first error that is left, and we report
+    that error. A folder that stays makes the next restore stop with ".build exists already".
     """
+    shutil.rmtree(clone, ignore_errors=True)
     if not os.path.lexists(clone):
         return
     try:

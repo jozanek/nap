@@ -95,10 +95,10 @@ class NewWorktreeFailure(WithDonor):
         with self.failing_git("worktree", "remove"):
             warnings = self.failed_restore("feature/login")
         self.assertEqual(len(self.worktrees()), 2)
-        self.assertEqual(self.branches(), ["feature/login", "main"])  # git needs the worktree gone before the branch
+        self.assertEqual(self.branches(), ["feature/login", "main"])  # we delete the branch only after the worktree
         self.assertEqual(len(warnings), 2, warnings)
         self.assertIn(self.worktrees()[1].split()[0], warnings[0])  # the path of the new worktree
-        self.assertIn("feature/login", warnings[1])
+        self.assertIn("`git branch -D feature/login`", warnings[1])  # what the user must do
 
     def test_a_failed_branch_deletion_names_the_branch(self):
         with self.failing_git("branch", "-D"):
@@ -106,6 +106,7 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["feature/login", "main"])
         self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("could not delete the new branch", warnings[0])
         self.assertIn("feature/login", warnings[0])
         self.assertIn("simulated", warnings[0])
 
