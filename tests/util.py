@@ -9,6 +9,11 @@ def git(folder, *args):
     return r.stdout.strip()
 
 
+def warnings_in(lines):
+    """The lines that a `log` function got and that start with "warning:"."""
+    return [line for line in lines if line.startswith("warning:")]
+
+
 def read(path, mode="rb"):
     with open(path, mode) as f:
         return f.read()

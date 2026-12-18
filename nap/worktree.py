@@ -102,13 +102,24 @@ def refresh(donor, remote="origin", branch="main", log=print, build=True):
 
 
 def _undo(donor, path, branch, new_branch, log):
-    """Remove the worktree that `new_worktree` made, and its branch if we made that too."""
+    """Remove the worktree that `new_worktree` made, and its branch if we made that too.
+
+    If a step fails, warn and name what stays. The error of `git` holds the whole
+    command, so it names the path or the branch. Git does not delete the branch
+    of a worktree, so we do not try that when the worktree stays.
+    """
     try:
         git(donor, "worktree", "remove", "--force", path)
-        if new_branch:
-            git(donor, "branch", "-D", branch)
     except WorktreeError as e:
         log("warning: could not remove the new worktree: %s" % e)
+        if new_branch:
+            log("warning: the new branch %s stays, because its worktree stays" % branch)
+        return
+    if new_branch:
+        try:
+            git(donor, "branch", "-D", branch)
+        except WorktreeError as e:
+            log("warning: could not delete the new branch: %s" % e)
 
 
 def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
