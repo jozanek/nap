@@ -157,6 +157,23 @@ class Checks(unittest.TestCase):
             restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
         self.assertFalse(os.path.lexists(os.path.join(new, ".build")))
 
+    def test_a_symlink_in_old_is_refused_before_the_saved_flags_are_read(self):
+        # Without flags, `restore` reads OLD/.build/nap.json. Behind the link, that file is not there.
+        # The error must name the link. "No saved flags" would send the user to a full build first.
+        for target_exists in (True, False):
+            with self.subTest(target_exists=target_exists):
+                base = os.path.realpath(tempfile.mkdtemp())
+                old, _ = make_root(base, "wt-a")
+                elsewhere = os.path.join(base, "elsewhere")
+                os.rename(os.path.join(old, ".build"), elsewhere)
+                if not target_exists:
+                    shutil.rmtree(elsewhere)
+                os.symlink(elsewhere, os.path.join(old, ".build"))
+                new = os.path.join(base, "wt-b")
+                os.makedirs(new)
+                with self.assertRaisesRegex(restore.RestoreError, "symlink"):
+                    restore.restore(old, new, hashing=False)
+
     def test_a_symlinked_build_folder_in_new_is_refused(self):
         base = os.path.realpath(tempfile.mkdtemp())
         old, _ = make_root(base, "wt-a")
