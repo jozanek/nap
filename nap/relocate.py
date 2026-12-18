@@ -23,16 +23,15 @@ On APFS a cloned file keeps sharing all other blocks with the original.
 The file time is kept.
 """
 import os
+import re
 
 BLOCK = 4096
 PCM_HEADER = 256 * 1024
-# The bytes before which a path can end. A real build has only "/", "\0" and '"' after the root.
-_PATH_END = frozenset(b"/\"'\x7f" + bytes(range(32)))
-
-
-def _ends_path(byte):
-    """Can a path end before BYTE? None: the data ends, or no character follows."""
-    return byte is None or byte in _PATH_END
+# The bytes before which a path can end. In the builds that we measured, "/", "\0" and '"' follow
+# the root. One case is different: the `-working-directory` argument in a `.swiftmodule` file has no
+# "\0" after it when the root length is a multiple of 4. Such a root stays. See docs/design.md.
+_PATH_END = b"/\"'\x7f" + bytes(range(32))
+_AT_PATH_END = rb"(?=[" + re.escape(_PATH_END) + rb"]|\Z)"
 
 
 def vbr6_bits(path):
@@ -98,7 +97,7 @@ def vbr6_char(data, offset):
         chunk = 0
         for i in range(6):
             byte, bit = divmod(offset + i, 8)
-            chunk |= (data[byte] >> bit & 1) << i
+            chunk |= ((data[byte] >> bit) & 1) << i
         offset += 6
         value |= (chunk & 31) << (5 * k)
         if not chunk & 32:
@@ -117,29 +116,19 @@ def patch_file(path, old, new, old_bits, new_bits, bit_limit):
 
     The old and the new pattern must have the same length, so no offset moves.
     """
-    if not old:
-        raise ValueError("the pattern is empty")
     if len(old) != len(new):
         raise ValueError("the patterns differ in length (%d and %d bytes)" % (len(old), len(new)))
     if len(old_bits) != len(new_bits):
         raise ValueError("the bit patterns differ in length (%d and %d bits)" % (len(old_bits), len(new_bits)))
     with open(path, "rb") as f:
         data = f.read()
-    buf = bytearray(data)
-    raw = 0
-    i = data.find(old)
-    while i >= 0:
-        end = i + len(old)
-        if _ends_path(data[end] if end < len(data) else None):
-            buf[i:end] = new
-            raw += 1
-            i = data.find(old, end)
-        else:
-            i = data.find(old, i + 1)
+    patched, raw = re.subn(re.escape(old) + _AT_PATH_END, lambda m: new, data)
+    buf = bytearray(patched)
     bit = 0
     if bit_limit:
-        for offset in find_bits(bytes(buf), old_bits, bit_limit):
-            if _ends_path(vbr6_char(buf, offset + len(old_bits))):
+        for offset in find_bits(patched, old_bits, bit_limit):
+            char = vbr6_char(buf, offset + len(old_bits))
+            if char is None or char in _PATH_END:
                 set_bits(buf, offset, new_bits)
                 bit += 1
     if buf == data:
