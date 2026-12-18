@@ -167,9 +167,9 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     if problem:
         raise RestoreError(problem)
     for root in (old, new):
-        # A copy of a symlink is a symlink. Then NEW would share the folder of OLD, and we would patch it.
-        if os.path.islink(os.path.join(root, ".build")):
-            raise RestoreError("%s/.build is a symlink. Use a real folder." % root)
+        problem = relocate.build_problem(os.path.join(root, ".build"))
+        if problem:
+            raise RestoreError(problem)
     if not os.path.isdir(os.path.join(old, ".build")):
         raise RestoreError("%s/.build does not exist" % old)
     if not os.path.isdir(new):

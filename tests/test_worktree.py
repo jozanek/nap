@@ -204,6 +204,31 @@ class GitArguments(WithDonor):
         self.assertEqual(git(path, "rev-parse", "HEAD"), git(self.donor, "rev-parse", "HEAD~1"))
 
 
+class NewWorktreePreflight(WithDonor):
+    """`new` refuses a bad donor before it changes git."""
+
+    def refuse_new(self):
+        """Run `new`, which must refuse. The helper passes force=True: --force does not skip this refusal."""
+        with mock.patch.object(restore, "restore"):
+            with self.assertRaisesRegex(worktree.WorktreeError, "symlink"):
+                self.new_worktree("feature/login")
+        self.assertEqual(len(self.worktrees()), 1)
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_a_symlinked_build_folder_in_the_donor_is_refused_before_git_changes(self):
+        build = os.path.join(self.donor, ".build")
+        os.rename(build, os.path.join(self.base, "elsewhere"))  # the saved flags go with it
+        os.symlink(os.path.join(self.base, "elsewhere"), build)
+        self.refuse_new()
+
+    def test_a_symlink_to_nothing_is_refused_as_a_symlink(self):
+        # Without the check, the error would say that the donor has no saved flags.
+        build = os.path.join(self.donor, ".build")
+        shutil.rmtree(build)
+        os.symlink(os.path.join(self.base, "nowhere"), build)
+        self.refuse_new()
+
+
 class NewWorktreePath(unittest.TestCase):
     """`new_worktree` with a real git repository, and without Swift."""
 

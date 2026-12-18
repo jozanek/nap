@@ -168,7 +168,8 @@ Other facts from the same test:
   do not swap in place.
 - **`.build` must be a real folder, not a symlink.** A copy of a symlink points
   to the same folder, so the new worktree would share the build of the donor.
-  `restore` refuses a symlink in OLD or NEW, and `status` reports it.
+  `restore` refuses a symlink in OLD or NEW. `new` refuses a symlink in the
+  donor before it changes git. `status` reports it.
 - **On Swift 6.3 and newer, the donor must be built with `-Xswiftc -enable-incremental-file-hashing`.**
   `nap build` adds the flag. If you build with plain `swift build`, add it yourself.
 - **Same flags, same toolchain, same machine.** A different flag changes the
