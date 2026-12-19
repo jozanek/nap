@@ -176,7 +176,7 @@ the module. After a change in that dependency, the build can fail. We saw
 `package` function of another. The build passed again after we changed a file
 of the other module. We saw this on Swift 6.3.3 only. The gap comes from moving
 `-package-name` in every module, not only in the modules of the root package.
-Issue #20 tracks it.
+Issue #33 tracks it.
 
 We did not check a dependency from a URL that is not in edit mode.
 
