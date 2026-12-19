@@ -212,9 +212,10 @@ class BuildProblem(unittest.TestCase):
     def test_the_advice_for_new_is_to_remove_the_link(self):
         # A real folder in NEW is no help: `restore` refuses a NEW that has a `.build` folder.
         os.symlink(os.path.join(self.base, "nowhere"), self.build)
-        text = relocate.build_problem(self.build, "NEW")
-        self.assertTrue(text.startswith("%s is a symlink. Remove it." % self.build), text)
-        self.assertNotIn("real folder", text)
+        self.assertEqual(
+            relocate.build_problem(self.build, "NEW"),
+            "%s is a symlink. Remove it. If a branch tracks it, remove it from the branch." % self.build,
+        )
 
     def test_a_symlink_to_nothing_is_a_problem(self):
         os.symlink(os.path.join(self.base, "nowhere"), self.build)

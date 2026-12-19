@@ -354,23 +354,30 @@ class RestoreErrors(WithRoots):
                 self.restore()
         self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
 
-    def test_a_symlink_that_appears_after_the_checks_is_a_restore_error_and_the_link_is_removed(self):
-        # NEW/.build was no link when `restore` checked it. Here the copy step makes the link, as a race would.
+    def test_a_symlink_that_appears_after_the_checks_is_refused_and_the_warning_names_the_copy_behind_it(self):
+        # NEW/.build was no link when `restore` checked it. The link appears before `cp` runs, as in a race.
+        # `cp` then writes the clone into the folder behind the link.
         target = os.path.join(os.path.dirname(self.new), "elsewhere")
         os.makedirs(target)
         path = os.path.join(target, "f.d")
         write(path, os.fsencode(self.old) + b"/a.swift")
+        real_run = restore._run
 
-        def make_link(argv, **kwargs):
+        def link_first(argv, what):
             os.symlink(target, argv[-1])
+            real_run(argv, what)
 
         lines = []
-        with mock.patch.object(restore.subprocess, "run", side_effect=make_link):
+        with mock.patch.object(restore, "_run", side_effect=link_first):
             with self.assertRaisesRegex(restore.RestoreError, "symlink"):  # the CLI shows a RestoreError, not a ValueError
-                restore.restore(self.old, self.new, ["-Xswiftc", "-DX"], hashing=False, log=lines.append)
+                self.restore(log=lines.append)
         self.assertFalse(os.path.lexists(os.path.join(self.new, ".build")))
         self.assertEqual(read(path), os.fsencode(self.old) + b"/a.swift")  # the folder behind the link is not patched
-        self.assertEqual(warnings_in(lines), [])
+        copy = os.path.join(target, ".build")
+        self.assertTrue(os.path.isdir(copy))  # we do not delete in a folder that is not ours
+        warnings = warnings_in(lines)
+        self.assertEqual(len(warnings), 1, lines)
+        self.assertIn(copy, warnings[0])
 
     def test_a_link_that_can_not_be_removed_gives_a_warning_and_no_error(self):
         link = os.path.join(self.new, ".build")

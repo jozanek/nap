@@ -119,6 +119,7 @@ def _undo(donor, path, branch, new_branch, log):
                 "delete the folder and run `git branch -D %s`." % (branch, branch)
             )
         return
+    log("the restore did not finish; removed the new worktree %s" % path)
     if new_branch:
         try:
             git(donor, "branch", "-D", branch)

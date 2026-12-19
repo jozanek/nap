@@ -183,8 +183,7 @@ def root_problem(old_root, new_root):
 
 _LINK_ADVICE = {
     "OLD": "Use a real folder.",
-    "NEW": "Remove it. `restore` needs a NEW without a .build folder. "
-           "If a branch tracks it, remove it from the branch.",
+    "NEW": "Remove it. If a branch tracks it, remove it from the branch.",
 }
 
 
