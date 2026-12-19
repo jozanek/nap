@@ -41,12 +41,18 @@ def _remove_clone(clone, log):
     The first call removes all that it can, and it ignores errors. If the clone is
     still there, a second call fails at the first error that is left, and we report
     that error. A folder that stays makes the next restore stop with ".build exists already".
+
+    The clone can be a symlink, if one appeared after our checks. `rmtree` refuses
+    a symlink, so we remove the link and leave the folder behind it.
     """
     shutil.rmtree(clone, ignore_errors=True)
     if not os.path.lexists(clone):
         return
     try:
-        shutil.rmtree(clone)
+        if os.path.islink(clone):
+            os.unlink(clone)
+        else:
+            shutil.rmtree(clone)
     except OSError as e:
         log("warning: could not remove %s: %s. Remove it before you try again." % (clone, e))
 
@@ -157,8 +163,8 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     # Check the links before the flags. Behind a bad link, the flags are missing, and the error would blame that.
-    for root in (old, new):
-        problem = relocate.build_problem(os.path.join(root, ".build"))
+    for role, root in (("OLD", old), ("NEW", new)):
+        problem = relocate.build_problem(os.path.join(root, ".build"), role)
         if problem:
             raise RestoreError(problem)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
@@ -202,7 +208,10 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
         log("1. clone .build")
         _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
         log("2. replace the root path")
-        stats = relocate.relocate(clone, old, new)
+        try:
+            stats = relocate.relocate(clone, old, new)
+        except ValueError as e:  # `relocate` checks again. It refuses a symlink that appeared after our checks.
+            raise RestoreError(str(e)) from None
         log("   %(patched)d of %(files)d files patched" % stats)
         if not use_hashing:
             log("3. copy the file times of unchanged source files (this swift-driver has no file hashing)")

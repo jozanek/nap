@@ -197,19 +197,34 @@ class BuildProblem(unittest.TestCase):
 
     def test_a_real_folder_is_fine(self):
         os.makedirs(self.build)
-        self.assertIsNone(relocate.build_problem(self.build))
+        for role in ("OLD", "NEW"):
+            self.assertIsNone(relocate.build_problem(self.build, role))
 
     def test_a_folder_that_does_not_exist_is_not_a_symlink_problem(self):
-        self.assertIsNone(relocate.build_problem(self.build))
+        for role in ("OLD", "NEW"):
+            self.assertIsNone(relocate.build_problem(self.build, role))
 
     def test_a_symlink_to_a_folder_is_a_problem_and_the_text_names_the_link(self):
         os.makedirs(os.path.join(self.base, "elsewhere"))
         os.symlink(os.path.join(self.base, "elsewhere"), self.build)
-        self.assertEqual(relocate.build_problem(self.build), "%s is a symlink. Use a real folder." % self.build)
+        self.assertEqual(relocate.build_problem(self.build, "OLD"), "%s is a symlink. Use a real folder." % self.build)
+
+    def test_the_advice_for_new_is_to_remove_the_link(self):
+        # A real folder in NEW is no help: `restore` refuses a NEW that has a `.build` folder.
+        os.symlink(os.path.join(self.base, "nowhere"), self.build)
+        text = relocate.build_problem(self.build, "NEW")
+        self.assertTrue(text.startswith("%s is a symlink. Remove it." % self.build), text)
+        self.assertNotIn("real folder", text)
 
     def test_a_symlink_to_nothing_is_a_problem(self):
         os.symlink(os.path.join(self.base, "nowhere"), self.build)
-        self.assertIn("symlink", relocate.build_problem(self.build))
+        self.assertIn("symlink", relocate.build_problem(self.build, "OLD"))
+
+    def test_a_trailing_slash_does_not_hide_a_symlink(self):
+        os.makedirs(os.path.join(self.base, "elsewhere"))
+        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
+        for suffix in ("/", "//"):
+            self.assertIn("symlink", relocate.build_problem(self.build + suffix, "OLD"))
 
 
 class Relocate(unittest.TestCase):
@@ -225,9 +240,11 @@ class Relocate(unittest.TestCase):
         write(path, b"/x/wa/a.swift")
         build = os.path.join(base, ".build")
         os.symlink(os.path.join(base, "elsewhere"), build)
-        with self.assertRaisesRegex(ValueError, "symlink"):
-            relocate.relocate(build, "/x/wa", "/x/wb")
-        self.assertEqual(read(path), b"/x/wa/a.swift")
+        for suffix in ("", "/"):  # With a trailing slash, `islink` follows the link.
+            with self.subTest(suffix=suffix):
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    relocate.relocate(build + suffix, "/x/wa", "/x/wb")
+                self.assertEqual(read(path), b"/x/wa/a.swift")
 
     def test_same_characters_but_different_bytes_is_refused_and_nothing_is_written(self):
         root = tempfile.mkdtemp()

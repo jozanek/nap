@@ -133,7 +133,7 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     _check_branch(donor, branch)
     start = _commit(donor, base) if base else git(donor, "rev-parse", "HEAD")
     # --force does not skip this: `restore` refuses a symlink too, but only after we changed git.
-    problem = relocate.build_problem(os.path.join(donor, ".build"))
+    problem = relocate.build_problem(os.path.join(donor, ".build"), "OLD")
     if problem:
         raise WorktreeError(problem)
     if flags_mod.load(donor) is None:

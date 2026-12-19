@@ -20,8 +20,10 @@ def status(old, new, configuration="debug"):
         lines.append("PROBLEM: " + problem)
     else:
         lines.append("ok: the root paths have the same length (%d bytes)" % len(os.fsencode(old)))
-    for folder in (old, new):
-        problem = relocate.build_problem(os.path.join(folder, ".build"))
+    for role, folder in (("OLD", old), ("NEW", new)):
+        if role == "NEW" and new == old:
+            continue  # the same folder: say it once
+        problem = relocate.build_problem(os.path.join(folder, ".build"), role)
         if problem:
             lines.append("PROBLEM: " + problem)
     if os.path.exists(os.path.join(new, ".build")):
