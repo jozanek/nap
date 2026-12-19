@@ -48,15 +48,18 @@ def module_command(root, module, package, sources, extra=()):
     return text, args
 
 
-def make_root(base, name, extra=(), structure=True):
-    """A root with the module `M` in the target folder `Sources/M`. Without STRUCTURE, no `PackageStructure`."""
+def make_root(base, name, extra=(), structure=True, folders=()):
+    """A root with the module `M` in the target folder `Sources/M`. Without STRUCTURE, no `PackageStructure`.
+
+    FOLDERS are more folders that `PackageStructure` lists.
+    """
     root = os.path.join(base, name)
     # One source in the target folder is enough. The other one is generated, like `resource_bundle_accessor.swift`.
     text, args = module_command(root, "M", PACKAGE_NAMES[name],
                                 [root + "/Sources/M/M.swift", root + "/.build/debug/M.build/derived.swift"], extra)
     if structure:
-        folders = [root + "/Sources/M/", root + "/Package.swift"]
-        text = '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(folders) + text
+        inputs = [root + "/Sources/M/"] + list(folders) + [root + "/Package.swift"]
+        text = '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(inputs) + text
     write(os.path.join(root, ".build", "debug.yaml"), "commands:\n" + text, "w")
     return root, args
 
@@ -133,6 +136,23 @@ class FixHashes(unittest.TestCase):
                 self.clone_record(old, new)
                 self.clone_record(old, new, "D")
                 self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched"), ("D", status)])
+
+    def test_a_dependency_with_a_prebuild_plugin_keeps_its_package_name(self):
+        # `PackageStructure` also lists the output folder of a prebuild plugin of a dependency. The generated source of
+        # `G` must not make `G` a root module. Else, the name is moved in `D` too, which has no generated source.
+        library = os.path.join(self.base, "lib-two", "Sources")
+        output = os.path.join(self.base, "wt-b", ".build", "plugins", "outputs", "lib-two", "G", "out") + "/"
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b", folders=[output])
+        old_dependency = add_module(old, "D", "lib_one", [library + "/D/D.swift"])
+        add_module(new, "D", "lib_two", [library + "/D/D.swift"])
+        add_module(new, "G", "lib_two", [library + "/G/G.swift", output + "Generated.swift"])
+        write_priors(old, old_args)
+        write_priors(old, old_dependency, "D")
+        self.clone_record(old, new)
+        self.clone_record(old, new, "D")
+        self.assertEqual(restore.fix_hashes(old, new, TABLE),
+                         [("M", "patched"), ("D", "command line changed"), ("G", "no build record")])
 
     def test_a_module_with_the_name_of_the_root_package_and_no_source_in_a_target_folder_is_patched(self):
         # The runner of the tests has only a generated source. It still has the name of the root package.

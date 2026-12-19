@@ -173,29 +173,28 @@ in edit mode (`swift package edit lib-one --path P`), and the new worktree has
 the driver skips it. After a change in that dependency, the build can fail. We
 saw `cannot find 'core' in scope`, where one module of the dependency calls a
 `package` function of another. We saw this on Swift 6.3.3 only (issue #33).
-Without edit mode, a new identity always comes with new source paths
-(`../lib-two` or `.build/checkouts/lib-two`). Then the driver sees other inputs
-and compiles the module anyway.
 
 How we find the modules of the root package. The `PackageStructure` command in
 the manifest lists the target folders of the root package: its inputs that end
-in `/`. A module with a `.swift` input in one of them belongs to the root
-package. One source is enough, because a root module can also have generated
-sources in `.build`. We take the `-package-name` of these modules as the name of
-the root package. Then we move that name in every module that has it. This
-includes the runner of the tests (`<Name>PackageTests`). It has only a
-generated source, and it has the name of the root package. If the manifest has
-no `PackageStructure`, we move no name. Then every module with a changed name is
-compiled in full. This is slow but correct.
+in `/`. It also lists the output folders of prebuild plugins, for dependencies
+too. These are in `.build`, so we ignore every source in `.build`. A module with
+another `.swift` input in a listed folder belongs to the root package. One such
+source is enough, because a root module can also have generated sources. We take
+the `-package-name` of these modules as the name of the root package. Then we
+move that name in every module that has it. This includes the runner of the
+tests (`<Name>PackageTests`). It has only a generated source, and it has the
+name of the root package. If the manifest has no `PackageStructure`, we move no
+name. Then every module with a changed name is compiled in full. This is slow
+but correct.
 
 `tests/test_integration.py` checks the dependency cases with real builds. The
-classes are `DependencyIdentity` (a path dependency), `GitDependency` (a git URL
-dependency) and `EditedDependency` (the edit mode case). A git dependency can
-also be at another version in the new worktree (for example 1.0.0 and 1.1.0).
-Its identity and source paths stay the same, so `fix_hashes` reports `patched`.
-This is safe: git writes the changed files with new content and a new file
-time, so the driver compiles them. We checked it by hand on Swift 6.3.3, with
-and without the hashing flag. No test covers it, and we did not run it on 6.1.2.
+classes are `DependencyIdentity` (a path dependency) and `GitDependency` (a git
+URL dependency, also in edit mode). A git dependency can also be at another
+version in the new worktree (for example 1.0.0 and 1.1.0). Its identity and
+source paths stay the same, so `fix_hashes` reports `patched`. This is safe: git
+writes the changed files with new content and a new file time, so the driver
+compiles them. We checked it by hand on Swift 6.3.3, with and without the
+hashing flag. No test covers it, and we did not run it on 6.1.2.
 
 **Known gaps.**
 
@@ -205,8 +204,9 @@ and without the hashing flag. No test covers it, and we did not run it on 6.1.2.
   move its name, and the problem above comes back. This needs a name that is
   equal by chance and an edit mode dependency. We do not guard against it.
 - A target with `path: "."` makes `PackageStructure` list the root folder
-  itself. Then every module under the root counts as a root module. This
-  includes a local dependency that lies inside the root.
+  itself. Then every module with a source under the root, but outside `.build`,
+  counts as a root module. This includes a local dependency that lies inside the
+  root.
 
 A mistake in our options table can only make the two hashes differ from what
 the driver computes. Then the driver sees a different hash in the end and

@@ -75,21 +75,25 @@ def root_compile_commands(path):
     """The command lines of the Swift module compiles of the root package.
 
     The `PackageStructure` command lists the target folders of the root package:
-    its inputs that end in `/`. A module with a `.swift` input in one of them
-    belongs to the root package. One input is enough, because such a module can
-    also have generated sources in `.build`. A module that has only generated
-    sources (the runner of the tests) is not found.
+    its inputs that end in `/`. It also lists the output folders of prebuild
+    plugins, for dependencies too. These are in `.build`, so we ignore every
+    source in `.build`. A module with another `.swift` input in a listed folder
+    belongs to the root package. One such input is enough, because the module
+    can also have generated sources. A module that has only generated sources
+    (the runner of the tests) is not found.
 
     Without `PackageStructure` we cannot tell, and no module is found.
     """
     commands = read_commands(path)
+    build = os.path.dirname(path) + "/"
     folders = tuple(
         i for c in commands if c["name"] == "PackageStructure" for i in c.get("inputs", []) if i.endswith("/")
     )
     for c in commands:
         argv = _compile_argv(c)
+        sources = [i for i in c.get("inputs", []) if i.endswith(".swift") and not i.startswith(build)]
         # With no folders, `startswith` is always False.
-        if argv and any(i.endswith(".swift") and i.startswith(folders) for i in c.get("inputs", [])):
+        if argv and any(i.startswith(folders) for i in sources):
             yield argv
 
 

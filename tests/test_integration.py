@@ -496,41 +496,19 @@ class GitDependency(unittest.TestCase):
         self.assertRegex(out, r"Compiling.*Lib\.swift")
         self.assertRegex(out, r"Skipping input:.*A\.swift")
 
-
-@unittest.skipUnless(SLOW and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift and git)")
-class EditedDependency(unittest.TestCase):
-    """A git dependency in edit mode in the donor, and a path dependency on the same folder in the new worktree (#33).
-
-    The identity changes (`lib-one` to `lib-two`), and the source paths stay the same. The build must compile the
-    module again. Else, a change in the dependency can make the build fail (see docs/design.md).
-    """
-
-    @classmethod
-    def setUpClass(cls):
-        cls.base = os.path.realpath(tempfile.mkdtemp())
-        origin = os.path.join(cls.base, "origin", "lib-one")
-        write_files(origin, SWIFT_LIBRARY)
-        git(origin, "init", "-q", "-b", "main")
-        git(origin, "add", ".")
-        git(origin, "commit", "-q", "-m", "lib")
-        git(origin, "tag", "1.0.0")
-        edited = os.path.join(cls.base, "lib-two")
+    def test_an_edited_dependency_with_a_new_identity_and_the_same_source_paths_is_compiled_again(self):
+        # The donor has the dependency in edit mode, and the new worktree has a path dependency on the same folder (#33).
+        # If the build skips the module, a later change in the dependency can make it fail (see docs/design.md).
+        edited = os.path.join(self.base, "lib-two")
         write_files(edited, SWIFT_LIBRARY)
-        cls.donor = os.path.join(cls.base, "wt-a")
-        write_package(cls.donor, uses_swift_library("lib-one", "file://" + origin))
-        r = subprocess.run(["swift", "package", "--package-path", cls.donor, "edit", "lib-one", "--path", edited],
+        donor, root = os.path.join(self.base, "wt-d"), os.path.join(self.base, "wt-e")
+        write_package(donor, uses_swift_library("lib-one", self.urls["lib-one"]))
+        r = subprocess.run(["swift", "package", "--package-path", donor, "edit", "lib-one", "--path", edited],
                            capture_output=True, text=True)
-        assert r.returncode == 0, r.stdout + r.stderr
-        build(cls.donor)
-
-    @classmethod
-    def tearDownClass(cls):
-        shutil.rmtree(cls.base, ignore_errors=True)
-
-    def test_a_dependency_with_a_new_identity_and_the_same_source_paths_is_compiled_again(self):
-        root = os.path.join(self.base, "wt-b")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        build(donor)
         write_package(root, uses_swift_library("lib-two"))
-        restore.restore(self.donor, root, log=quiet)
+        restore.restore(donor, root, log=quiet)
         out = build(root, VERBOSE)
         self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
         self.assertRegex(out, r"Compiling.*Lib\.swift")

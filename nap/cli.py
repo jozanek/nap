@@ -36,7 +36,8 @@ def cmd_restore(args):
     bad = [m for m, s in result if s not in ("patched", "already right")]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
-        print("      The flags must be the flags of the old build, in the same order.")
+        print("      This is right for a dependency that has a new identity (for example, from another folder).")
+        print("      If not, the flags must be the flags of the old build, in the same order.")
         print("      Compare them with the compile commands in %s/.build/debug.yaml." % args.old)
     print("Done. Now run `nap build %s`." % args.new)
     return 0
