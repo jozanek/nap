@@ -85,7 +85,10 @@ SWIFT_LIBRARY = {
 
 
 def uses_swift_library(folder, url=None):
-    """The tiny package with a dependency on SWIFT_LIBRARY: the folder `../FOLDER`, or the git repository at URL (named FOLDER)."""
+    """The tiny package with a dependency on SWIFT_LIBRARY.
+
+    The dependency is the folder `../FOLDER`. With URL, it is the git repository at URL, and FOLDER is its name.
+    """
     dependency = '.package(url: "%s", from: "1.0.0")' % url if url else '.package(path: "../%s")' % folder
     return {
         "Package.swift": """// swift-tools-version: 5.9
