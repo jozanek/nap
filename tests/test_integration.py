@@ -496,6 +496,24 @@ class GitDependency(unittest.TestCase):
         self.assertRegex(out, r"Compiling.*Lib\.swift")
         self.assertRegex(out, r"Skipping input:.*A\.swift")
 
+    def test_an_edited_dependency_with_a_new_identity_and_the_same_source_paths_is_compiled_again(self):
+        # The donor has the dependency in edit mode, and the new worktree has a path dependency on the same folder (#33).
+        # If the build skips the module, a later change in the dependency can make it fail (see docs/design.md).
+        edited = os.path.join(self.base, "lib-two")
+        write_files(edited, SWIFT_LIBRARY)
+        donor, root = os.path.join(self.base, "wt-d"), os.path.join(self.base, "wt-e")
+        write_package(donor, uses_swift_library("lib-one", self.urls["lib-one"]))
+        r = subprocess.run(["swift", "package", "--package-path", donor, "edit", "lib-one", "--path", edited],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        build(donor)
+        write_package(root, uses_swift_library("lib-two"))
+        restore.restore(donor, root, log=quiet)
+        out = build(root, VERBOSE)
+        self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
+        self.assertRegex(out, r"Compiling.*Lib\.swift")
+        self.assertRegex(out, r"Skipping input:.*A\.swift")  # the module of the root package is still reused
+
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
 class DonorWorkflow(unittest.TestCase):

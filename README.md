@@ -220,9 +220,8 @@ only if the same command line, moved back to the old root path, has exactly
 the hash that the old build record holds. So the new command line is the old
 one in a new folder. In every other case the record stays as it is. The
 compiler then does the full build of that module. A wrong guess costs time,
-never correctness. One gap is known: a dependency in edit mode that gets a new
-identity but keeps its source paths (see "The check that makes it safe" in
-[docs/design.md](docs/design.md)).
+never correctness. The known gaps in this rule are rare. They are listed in
+"The check that makes it safe" in [docs/design.md](docs/design.md).
 
 More details are in [docs/design.md](docs/design.md).
 
