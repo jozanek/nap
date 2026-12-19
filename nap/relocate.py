@@ -181,20 +181,31 @@ def root_problem(old_root, new_root):
     return None
 
 
-def build_problem(build):
+_LINK_ADVICE = {
+    "OLD": "Use a real folder.",
+    "NEW": "Remove it. `restore` needs a NEW without a .build folder. "
+           "If a branch tracks it, remove it from the branch.",
+}
+
+
+def build_problem(build, role):
     """Say why the build folder BUILD can not be cloned or patched, or return None.
+
+    ROLE is "OLD" (the donor) or "NEW" (the worktree that gets the clone). It
+    changes the advice: the donor needs a real folder, and NEW needs no `.build`.
 
     A symlink is the problem. `cp` copies a symlink as a symlink. Then the new
     worktree would share the build folder of the donor, and we would patch the donor.
     """
-    if os.path.islink(build):
-        return "%s is a symlink. Use a real folder." % build
+    # With a trailing slash, `islink` follows the link and says False.
+    if os.path.islink(build.rstrip(os.sep)):
+        return "%s is a symlink. %s" % (build, _LINK_ADVICE[role])
     return None
 
 
 def relocate(build, old_root, new_root):
-    """Patch every file under `build`. Return a dict of counts."""
-    problem = root_problem(old_root, new_root) or build_problem(build)
+    """Patch every file under `build` (the clone in NEW). Return a dict of counts."""
+    problem = root_problem(old_root, new_root) or build_problem(build, "NEW")
     if problem:
         raise ValueError(problem)
     old, new = os.fsencode(old_root), os.fsencode(new_root)

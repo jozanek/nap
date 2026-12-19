@@ -257,7 +257,7 @@ class Checks(unittest.TestCase):
         new = os.path.join(base, "wt-b")
         os.makedirs(new)
         os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
-        with self.assertRaisesRegex(restore.RestoreError, "symlink"):
+        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove it"):  # not "Use a real folder"
             restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
         self.assertFalse(os.path.exists(os.path.join(base, "nowhere")))
 
@@ -353,6 +353,34 @@ class RestoreErrors(WithRoots):
             with self.assertRaises(PermissionError):
                 self.restore()
         self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+
+    def test_a_symlink_that_appears_after_the_checks_is_a_restore_error_and_the_link_is_removed(self):
+        # NEW/.build was no link when `restore` checked it. Here the copy step makes the link, as a race would.
+        target = os.path.join(os.path.dirname(self.new), "elsewhere")
+        os.makedirs(target)
+        path = os.path.join(target, "f.d")
+        write(path, os.fsencode(self.old) + b"/a.swift")
+
+        def make_link(argv, **kwargs):
+            os.symlink(target, argv[-1])
+
+        lines = []
+        with mock.patch.object(restore.subprocess, "run", side_effect=make_link):
+            with self.assertRaisesRegex(restore.RestoreError, "symlink"):  # the CLI shows a RestoreError, not a ValueError
+                restore.restore(self.old, self.new, ["-Xswiftc", "-DX"], hashing=False, log=lines.append)
+        self.assertFalse(os.path.lexists(os.path.join(self.new, ".build")))
+        self.assertEqual(read(path), os.fsencode(self.old) + b"/a.swift")  # the folder behind the link is not patched
+        self.assertEqual(warnings_in(lines), [])
+
+    def test_a_link_that_can_not_be_removed_gives_a_warning_and_no_error(self):
+        link = os.path.join(self.new, ".build")
+        os.symlink(os.path.join(self.new, "nowhere"), link)
+        lines = []
+        error = PermissionError(13, "Permission denied", link)
+        with mock.patch.object(restore.os, "unlink", side_effect=error):
+            restore._remove_clone(link, lines.append)
+        self.assertEqual(len(warnings_in(lines)), 1, lines)
+        self.assertIn("could not remove " + link, lines[0])
 
     def test_a_retry_after_a_failed_copy_is_possible(self):
         with self.assertRaises(restore.RestoreError):

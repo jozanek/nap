@@ -118,7 +118,8 @@ class Status(unittest.TestCase):
         self.assertIn("no saved flags", text)
 
     def test_a_symlinked_build_folder_is_a_problem(self):
-        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too, in the same words.
+        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too, in the same words
+        # (the advice differs: OLD needs a real folder, and NEW needs no `.build`).
         base = os.path.realpath(tempfile.mkdtemp())
         old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         os.makedirs(os.path.join(base, "elsewhere"))
@@ -128,13 +129,19 @@ class Status(unittest.TestCase):
         os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
         with mock.patch.object(swift, "supports_hashing", return_value=False):
             lines = status.status(old, new)
-        self.assertEqual(
-            [line for line in lines if "symlink" in line],
-            [
-                "PROBLEM: %s/.build is a symlink. Use a real folder." % old,
-                "PROBLEM: %s/.build is a symlink. Use a real folder." % new,
-            ],
-        )
+        problems = [line for line in lines if "symlink" in line]
+        self.assertEqual(len(problems), 2, lines)
+        self.assertEqual(problems[0], "PROBLEM: %s/.build is a symlink. Use a real folder." % old)
+        self.assertTrue(problems[1].startswith("PROBLEM: %s/.build is a symlink. Remove it." % new), problems[1])
+
+    def test_a_symlink_is_reported_once_when_old_and_new_are_the_same_folder(self):
+        base = os.path.realpath(tempfile.mkdtemp())
+        folder = os.path.join(base, "wt-a")
+        os.makedirs(folder)
+        os.symlink(os.path.join(base, "nowhere"), os.path.join(folder, ".build"))
+        with mock.patch.object(swift, "supports_hashing", return_value=False):
+            lines = status.status(folder, folder)
+        self.assertEqual(len([line for line in lines if "symlink" in line]), 1, lines)
 
 
 if __name__ == "__main__":
