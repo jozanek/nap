@@ -105,11 +105,12 @@ A change to a type that many files use makes most files compile again (one
 pull request made 73% of the objects compile again with a donor at its exact
 base commit; another made 8%).
 
-Text for an agent session: "Use `nap` for builds (see its README).
-Make your worktree with `nap new DONOR BRANCH`, where DONOR is the
-donor worktree. Work in the path that it prints. Build with
-`nap build PATH` and test with `nap test PATH`. When you
-finish, run `nap trim PATH`."
+An agent can learn this routine from the skill in
+[`skills/nap/SKILL.md`](skills/nap/SKILL.md). Link or copy the folder
+`skills/nap` into the skill folder of your agent, for example
+`~/.agents/skills/nap`. Then name the donor in the instructions of your
+project, for example: "Make worktrees with `nap new`, and build and test
+only with `nap`. The donor is `~/work/wt-donor`."
 
 ## Results
 
