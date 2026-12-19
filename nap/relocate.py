@@ -20,9 +20,14 @@ the character after the bit pattern.
 
 A file is patched in place and only the 4 KiB blocks that change are written.
 On APFS a cloned file keeps sharing all other blocks with the original.
-The file time is kept. A read-only file (SwiftPM makes the files of a git
-checkout read-only, and `.git/config` holds the root) is made writable for its
-owner while we patch it, and then gets its mode back.
+The file time is kept.
+
+SwiftPM makes the files of a git checkout read-only, and some of them hold the
+root: `.git/config`, `.git/objects/info/alternates` and the files in
+`.git/logs`. With the old root in `alternates`, git in the new worktree would
+read its objects from the donor. So we patch them too. A read-only file is made
+writable for its owner while we patch it. Then it gets its mode back, because
+the clone must equal the donor, except for the root.
 """
 import contextlib
 import os
