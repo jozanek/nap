@@ -82,6 +82,22 @@ class PatchFile(unittest.TestCase):
         self.assertEqual(relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0), (6, 0))
         self.assertEqual(read(path), b'"/x/wb" \'/x/wb\' /x/wb/a /x/wb\x00/x/wb\n/x/wb')
 
+    def test_the_root_also_ends_at_a_tab_a_return_or_a_delete_byte(self):
+        path = self.file("a.d", b"/x/wa\t/x/wa\r/x/wa\x7f")
+        self.assertEqual(relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0), (3, 0))
+        self.assertEqual(read(path), b"/x/wb\t/x/wb\r/x/wb\x7f")
+
+    def test_a_dot_in_the_old_root_matches_only_a_dot(self):
+        path = self.file("a.txt", b"/x/wXa/one /x/w.a/two")
+        self.assertEqual(relocate.patch_file(path, b"/x/w.a", b"/x/wbb", [], [], 0), (1, 0))
+        self.assertEqual(read(path), b"/x/wXa/one /x/wbb/two")
+
+    def test_a_backslash_in_the_new_root_is_written_as_it_is(self):
+        # As a template of a regular expression, `\n` would become a newline.
+        path = self.file("a.txt", b"/x/wab/one")
+        self.assertEqual(relocate.patch_file(path, b"/x/wab", b"/x/w\\n", [], [], 0), (1, 0))
+        self.assertEqual(read(path), b"/x/w\\n/one")
+
     def test_bit_replace_in_header(self):
         old, new = "/x/wa", "/x/wb"
         buf = bytearray(100)
