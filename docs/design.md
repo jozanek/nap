@@ -160,11 +160,13 @@ changed (a flag, a define, a dependency), and we leave the record alone.
 The move changes `-package-name` in every module, also in the modules of
 dependencies. So a dependency with a new identity (for example `../lib-two` in
 place of `../lib-one`) gets `patched` too, and the driver sees the same
-arguments. This is still safe. SwiftPM takes the identity from the folder of the
-dependency, so the paths of its source files change as well. The driver sees
-other inputs ("the following inputs were used in the previous compilation but
-not in this one") and compiles the module in full. We checked this with a real
-build. `DependencyIdentity` in `tests/test_integration.py` keeps it checked.
+arguments. This is still safe. SwiftPM takes the identity of a path dependency
+from its folder name, so the paths of its source files change as well. The
+driver sees other inputs ("the following inputs were used in the previous
+compilation but not in this one") and compiles the module in full. We checked a
+path dependency with real builds, on Swift 6.1.2 and 6.3.3. `DependencyIdentity`
+in `tests/test_integration.py` keeps it checked. We did not check a dependency
+from a URL.
 
 A mistake in our options table can only make the two hashes differ from what
 the driver computes. Then the driver sees a different hash in the end and
