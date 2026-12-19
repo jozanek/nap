@@ -18,6 +18,16 @@ def _build_tests(args):
     return False if args.no_tests else None
 
 
+def _log(text):
+    """Show a line of progress on stdout. A line that starts with `warning:` goes to stderr, like an `error:` line."""
+    stream = sys.stderr if text.startswith("warning:") else sys.stdout
+    try:
+        # With a pipe, stdout is buffered. Without the flush, `2>&1` would show a warning before the lines that came first.
+        print(text, file=stream, flush=True)
+    except BrokenPipeError:
+        pass  # The reader is gone, for example `| head -1`. An error here would stop the work, or its rollback.
+
+
 def cmd_build(args):
     result = swift.build(args.root, args.flags or None, build_tests=_build_tests(args))
     if result.returncode != 0 and args.flags:
@@ -32,7 +42,7 @@ def cmd_test(args):
 def cmd_restore(args):
     result = restore_mod.restore(args.old, args.new, args.flags or None,
                                  build_tests=_build_tests(args), force=args.force,
-                                 configuration=args.configuration)
+                                 configuration=args.configuration, log=_log)
     bad = [m for m, s in result if s not in ("patched", "already right")]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
@@ -44,11 +54,12 @@ def cmd_restore(args):
 
 
 def cmd_refresh(args):
-    return worktree.refresh(args.donor, args.remote, args.branch)
+    return worktree.refresh(args.donor, args.remote, args.branch, log=_log)
 
 
 def cmd_new(args):
-    path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force)
+    path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force,
+                                 log=_log)
     print("Created worktree: %s" % path)
     print("Now run `nap build %s`." % path)
     return 0

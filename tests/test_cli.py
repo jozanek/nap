@@ -34,7 +34,10 @@ class Options(unittest.TestCase):
             with self.subTest(argv=argv):
                 call = self.restore_call(*argv)
                 self.assertEqual(call.args, ("a", "b", None))
-                self.assertEqual(call.kwargs, {"build_tests": False, "force": True, "configuration": "release"})
+                self.assertEqual(
+                    call.kwargs,
+                    {"build_tests": False, "force": True, "configuration": "release", "log": cli._log},
+                )
 
     def test_restore_flags_after_the_dashes_stay_flags(self):
         call = self.restore_call("restore", "a", "b", "--force", "--", "-Xswiftc", "-DX", "--no-tests")
@@ -96,6 +99,50 @@ class Errors(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertTrue(err.startswith("error: "))
         self.assertEqual(err.count("\n"), 1)
+
+
+class LogStreams(unittest.TestCase):
+    """A warning goes to stderr, where the `error:` line goes. A line of progress stays on stdout (#32)."""
+
+    @staticmethod
+    def logging_fake(result):
+        """A replacement for a function that takes `log`: it logs a line of progress and a warning."""
+        def fake(*args, log, **kwargs):
+            log("1. clone .build")
+            log("warning: something stays on disk")
+            return result
+        return fake
+
+    def test_a_warning_goes_to_stderr_and_a_line_of_progress_to_stdout(self):
+        for argv, module, name, result in (
+            (["restore", "a", "b"], restore_mod, "restore", []),
+            (["new", "a", "br"], worktree, "new_worktree", "/p"),
+            (["refresh", "a"], worktree, "refresh", 0),
+        ):
+            with self.subTest(argv=argv), mock.patch.object(module, name, side_effect=self.logging_fake(result)):
+                code, out, err = run_cli(*argv)
+                self.assertEqual(code, 0)
+                self.assertIn("1. clone .build\n", out)
+                self.assertNotIn("warning:", out)
+                self.assertEqual(err, "warning: something stays on disk\n")
+
+    def test_a_merged_capture_keeps_the_order(self):
+        # Like `2>&1` into a pipe: both streams write to one place, and stdout is buffered.
+        merged = io.BytesIO()
+        out, err = io.TextIOWrapper(merged), io.TextIOWrapper(merged, line_buffering=True)
+        lines = ["1. clone .build", "warning: something stays on disk", "2. replace the root path"]
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            for line in lines:
+                cli._log(line)
+        self.assertEqual(merged.getvalue().decode().splitlines(), lines)
+
+    def test_a_closed_pipe_does_not_stop_the_command(self):
+        # With `nap new ... | head -1`, an error here would stop the rollback before it deletes the new branch.
+        closed = mock.Mock(**{"write.side_effect": BrokenPipeError})
+        with contextlib.redirect_stdout(closed), contextlib.redirect_stderr(closed):
+            cli._log("1. clone .build")
+            cli._log("warning: something stays on disk")
+        self.assertEqual(closed.write.call_count, 2)
 
 
 class NoBuild(unittest.TestCase):

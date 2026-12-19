@@ -105,10 +105,11 @@ class NewWorktreeFailure(WithDonor):
             warnings = self.failed_restore("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["feature/login", "main"])
-        self.assertEqual(len(warnings), 1, warnings)
-        self.assertIn("could not delete the new branch", warnings[0])
-        self.assertIn("feature/login", warnings[0])
-        self.assertIn("simulated", warnings[0])
+        self.assertEqual(len(warnings), 2, warnings)
+        self.assertIn("removed the new worktree", warnings[0])
+        self.assertIn("could not delete the new branch", warnings[1])
+        self.assertIn("feature/login", warnings[1])
+        self.assertIn("simulated", warnings[1])
 
     def test_a_failed_worktree_removal_has_no_branch_warning_when_the_branch_existed(self):
         git(self.donor, "branch", "feature/login")
@@ -117,8 +118,9 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(len(warnings), 1, warnings)
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
-    def test_a_clean_rollback_has_no_warning_and_the_same_command_works_again(self):
-        self.assertEqual(self.failed_restore("feature/login"), [])
+    def test_after_a_clean_rollback_the_same_command_works_again(self):
+        warnings = self.failed_restore("feature/login")
+        self.assertEqual(len(warnings), 1, warnings)  # only the line that says that the worktree is gone
         with mock.patch.object(restore, "restore"):
             path = self.new_worktree("feature/login")
         self.assertTrue(os.path.isdir(path))
@@ -134,7 +136,7 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(sorted(os.listdir(self.base)), ["origin.git", "wt-donor"])  # no folder is left
         # The error of `restore` can name a path in the worktree. The user must know that the path is gone.
         path = os.path.join(self.base, worktree.fit_name("feature/login", len("wt-donor")))
-        self.assertEqual(lines[-1], "the restore did not finish; removed the new worktree %s" % path)
+        self.assertEqual(lines[-1], "warning: the restore did not finish; removed the new worktree %s" % path)
 
     def test_a_failed_restore_keeps_a_branch_that_existed(self):
         git(self.donor, "branch", "feature/login")
