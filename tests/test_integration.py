@@ -7,12 +7,13 @@ Run it with:  python3 tests/run_all.py
 """
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
 
-from .util import git
+from .util import git, read
 
 from nap import doctor, flags, relocate, restore, swift, trim
 
@@ -83,14 +84,15 @@ SWIFT_LIBRARY = {
 }
 
 
-def uses_swift_library(folder):
-    """The tiny package with a dependency on SWIFT_LIBRARY in the folder `../FOLDER`."""
+def uses_swift_library(folder, url=None):
+    """The tiny package with a dependency on SWIFT_LIBRARY: the folder `../FOLDER`, or the git repository at URL (named FOLDER)."""
+    dependency = '.package(url: "%s", from: "1.0.0")' % url if url else '.package(path: "../%s")' % folder
     return {
         "Package.swift": """// swift-tools-version: 5.9
 import PackageDescription
 let package = Package(
     name: "Tiny",
-    dependencies: [.package(path: "../%s")],
+    dependencies: [%s],
     targets: [
         .target(name: "Tiny", dependencies: [.product(name: "Lib", package: "%s")]),
         .executableTarget(name: "tiny-cli", dependencies: ["Tiny"]),
@@ -98,7 +100,7 @@ let package = Package(
     ]
 )
 """
-        % (folder, folder),
+        % (dependency, folder),
         "Sources/Tiny/A.swift": "import Lib\npublic func a() -> Int { lib() - 3 }\n",
     }
 
@@ -435,6 +437,61 @@ class DependencyIdentity(unittest.TestCase):
         self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
         self.assertRegex(out, r"Compiling.*Lib\.swift")
         self.assertRegex(out, r"Skipping input:.*A\.swift")  # the module of the root package is still reused
+
+
+@unittest.skipUnless(SLOW and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift and git)")
+class GitDependency(unittest.TestCase):
+    """A dependency from a git URL.
+
+    SwiftPM makes the files of its checkout read-only. `.git/config` holds the root, so `restore` must patch it.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.urls = {}
+        for name in ("lib-one", "lib-two"):  # the same module, in two repositories
+            origin = os.path.join(cls.base, "origin", name)
+            write_files(origin, SWIFT_LIBRARY)
+            git(origin, "init", "-q", "-b", "main")
+            git(origin, "add", ".")
+            git(origin, "commit", "-q", "-m", "lib")
+            git(origin, "tag", "1.0.0")
+            cls.urls[name] = "file://" + origin
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor, uses_swift_library("lib-one", cls.urls["lib-one"]))
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def restored(self, name, dependency):
+        root = os.path.join(self.base, name)
+        write_package(root, uses_swift_library(dependency, self.urls[dependency]))
+        restore.restore(self.donor, root, log=quiet)
+        return root
+
+    def test_the_checkout_is_patched_and_keeps_its_mode_and_the_dependency_is_reused(self):
+        root = self.restored("wt-b", "lib-one")
+        config = os.path.join(".build", "checkouts", "lib-one", ".git", "config")
+        donor_mode = stat.S_IMODE(os.stat(os.path.join(self.donor, config)).st_mode)
+        self.assertFalse(donor_mode & stat.S_IWUSR)  # If SwiftPM stops doing this, the test checks nothing.
+        text = read(os.path.join(root, config))
+        self.assertIn(os.fsencode(root), text)
+        self.assertNotIn(os.fsencode(self.donor), text)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(root, config)).st_mode), donor_mode)
+        out = build(root, VERBOSE)
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
+        self.assertRegex(out, r"Skipping input:.*Lib\.swift")
+
+    def test_a_dependency_with_a_new_identity_is_compiled_again(self):
+        # The check of DependencyIdentity, with a git dependency: its source paths are in `.build/checkouts/NAME`.
+        root = self.restored("wt-c", "lib-two")
+        out = build(root, VERBOSE)
+        self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
+        self.assertRegex(out, r"Compiling.*Lib\.swift")
+        self.assertRegex(out, r"Skipping input:.*A\.swift")
 
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")

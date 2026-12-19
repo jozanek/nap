@@ -20,10 +20,14 @@ the character after the bit pattern.
 
 A file is patched in place and only the 4 KiB blocks that change are written.
 On APFS a cloned file keeps sharing all other blocks with the original.
-The file time is kept.
+The file time is kept. A read-only file (SwiftPM makes the files of a git
+checkout read-only, and `.git/config` holds the root) is made writable for its
+owner while we patch it, and then gets its mode back.
 """
+import contextlib
 import os
 import re
+import stat
 
 BLOCK = 4096
 PCM_HEADER = 256 * 1024
@@ -111,6 +115,20 @@ def vbr6_char(data, offset):
     return None
 
 
+@contextlib.contextmanager
+def _writable(path):
+    """Let the owner write PATH inside the block. The mode is the same again after it, also after an error."""
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    if mode & stat.S_IWUSR:
+        yield
+        return
+    os.chmod(path, mode | stat.S_IWUSR)
+    try:
+        yield
+    finally:
+        os.chmod(path, mode)
+
+
 def patch_file(path, old, new, old_bits, new_bits, bit_limit):
     """Patch one file in place. Return (byte replacements, bit replacements).
 
@@ -133,7 +151,7 @@ def patch_file(path, old, new, old_bits, new_bits, bit_limit):
                 bit += 1
     if buf == data:
         return 0, 0
-    with open(path, "r+b") as f:
+    with _writable(path), open(path, "r+b") as f:
         for start in range(0, len(data), BLOCK):
             if buf[start:start + BLOCK] != data[start:start + BLOCK]:
                 f.seek(start)

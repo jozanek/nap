@@ -1,7 +1,9 @@
 import os
 import shutil
+import stat
 import tempfile
 import unittest
+from unittest import mock
 
 from nap import relocate
 
@@ -138,6 +140,43 @@ class PatchFile(unittest.TestCase):
         self.assertEqual(relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0), (0, 0))
         self.assertEqual(os.stat(path).st_mtime_ns, before)
 
+    # SwiftPM makes the files of a git checkout read-only (mode 0444). `.git/config` holds the root.
+
+    def read_only_file(self, name, data):
+        path = self.file(name, data)
+        os.chmod(path, 0o444)
+        return path
+
+    def test_a_read_only_file_is_patched_and_keeps_its_mode(self):
+        path = self.read_only_file("config", b"url = /x/wa/.build/repositories/lib")
+        self.assertEqual(relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0), (1, 0))
+        self.assertEqual(read(path), b"url = /x/wb/.build/repositories/lib")
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o444)
+
+    def test_a_read_only_file_without_the_root_is_not_touched(self):
+        # Not even a chmod: it would change the ctime.
+        path = self.read_only_file("HEAD", b"ref: refs/heads/main")
+        before = os.stat(path)
+        self.assertEqual(relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0), (0, 0))
+        after = os.stat(path)
+        self.assertEqual((after.st_mode, after.st_ctime_ns), (before.st_mode, before.st_ctime_ns))
+
+    def test_a_failed_write_puts_the_mode_back(self):
+        data = b"url = /x/wa/.build"
+        path = self.read_only_file("config", data)
+        real_open = open
+
+        def open_that_fails_on_write(file, mode="r", *args, **kwargs):
+            if mode == "r+b":
+                raise OSError("disk error")
+            return real_open(file, mode, *args, **kwargs)
+
+        with mock.patch("nap.relocate.open", open_that_fails_on_write, create=True):
+            with self.assertRaisesRegex(OSError, "disk error"):
+                relocate.patch_file(path, b"/x/wa", b"/x/wb", [], [], 0)
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o444)
+        self.assertEqual(read(path), data)
+
 
 class RootProblem(unittest.TestCase):
     def test_same_bytes_is_fine(self):
@@ -242,6 +281,19 @@ class Relocate(unittest.TestCase):
         stats = relocate.relocate(root, "/x/wa", "/x/wb")
         self.assertEqual(stats["patched"], 1)
         self.assertEqual(read(path), b"/x/wb/a.swift")
+        self.assertEqual(os.stat(path).st_mtime_ns, 1_000_000_000)
+
+    def test_a_read_only_file_is_patched_and_keeps_its_mode_and_mtime(self):
+        root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(root, "checkouts", "lib", ".git"))
+        path = os.path.join(root, "checkouts", "lib", ".git", "config")
+        write(path, b"url = /x/wa/.build/repositories/lib")
+        os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+        os.chmod(path, 0o444)
+        stats = relocate.relocate(root, "/x/wa", "/x/wb")
+        self.assertEqual(stats["patched"], 1)
+        self.assertEqual(read(path), b"url = /x/wb/.build/repositories/lib")
+        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o444)
         self.assertEqual(os.stat(path).st_mtime_ns, 1_000_000_000)
 
 
