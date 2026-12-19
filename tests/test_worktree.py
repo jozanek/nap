@@ -117,20 +117,24 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(len(warnings), 1, warnings)
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
-    def test_a_clean_rollback_says_nothing_and_the_same_command_works_again(self):
+    def test_a_clean_rollback_has_no_warning_and_the_same_command_works_again(self):
         self.assertEqual(self.failed_restore("feature/login"), [])
         with mock.patch.object(restore, "restore"):
             path = self.new_worktree("feature/login")
         self.assertTrue(os.path.isdir(path))
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
-    def test_a_failed_restore_removes_the_worktree_and_the_new_branch(self):
+    def test_a_failed_restore_removes_the_worktree_and_the_new_branch_and_names_the_worktree(self):
+        lines = []
         with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
             with self.assertRaisesRegex(restore.RestoreError, "boom"):
-                self.new_worktree("feature/login")
+                self.new_worktree("feature/login", log=lines.append)
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
         self.assertEqual(sorted(os.listdir(self.base)), ["origin.git", "wt-donor"])  # no folder is left
+        # The error of `restore` can name a path in the worktree. The user must know that the path is gone.
+        path = os.path.join(self.base, worktree.fit_name("feature/login", len("wt-donor")))
+        self.assertEqual(lines[-1], "the restore did not finish; removed the new worktree %s" % path)
 
     def test_a_failed_restore_keeps_a_branch_that_existed(self):
         git(self.donor, "branch", "feature/login")

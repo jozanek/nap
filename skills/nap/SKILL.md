@@ -69,8 +69,11 @@ run:
 
 - No `PROBLEM` line, and WORKTREE has no `.build`: run
   `nap restore DONOR WORKTREE`, then `nap build WORKTREE`.
-- A `PROBLEM` line, usually because the root paths differ in length: build
-  without a restore, with the flags from `DONOR/.build/nap.json`:
+- A `PROBLEM` line that names `WORKTREE/.build` as a symlink: do not build
+  yet, because a build would write into the folder behind the link. Remove
+  the link, not that folder. Then run `nap status` again.
+- Any other `PROBLEM` line, usually because the root paths differ in length:
+  build without a restore, with the flags from `DONOR/.build/nap.json`:
   `nap build WORKTREE -- FLAGS`.
 
 ## The donor

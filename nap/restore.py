@@ -43,14 +43,17 @@ def _remove_clone(clone, log):
     that error. A folder that stays makes the next restore stop with ".build exists already".
 
     The clone can be a symlink, if one appeared after our checks. `rmtree` refuses
-    a symlink, so we remove the link and leave the folder behind it.
+    a symlink, so we remove the link. `cp` can have written a copy of the build into
+    the folder behind it. That folder is not ours, so we leave it and name the copy.
     """
     shutil.rmtree(clone, ignore_errors=True)
     if not os.path.lexists(clone):
         return
     try:
         if os.path.islink(clone):
+            copy = os.path.join(os.path.realpath(clone), ".build")
             os.unlink(clone)
+            log("warning: %s was a symlink. We removed the link, but a copy of the build can be in %s." % (clone, copy))
         else:
             shutil.rmtree(clone)
     except OSError as e:
@@ -207,11 +210,12 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     try:
         log("1. clone .build")
         _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
+        # A symlink can appear after our first check. `relocate` refuses it too, but with a ValueError.
+        problem = relocate.build_problem(clone, "NEW")
+        if problem:
+            raise RestoreError(problem)
         log("2. replace the root path")
-        try:
-            stats = relocate.relocate(clone, old, new)
-        except ValueError as e:  # `relocate` checks again. It refuses a symlink that appeared after our checks.
-            raise RestoreError(str(e)) from None
+        stats = relocate.relocate(clone, old, new)
         log("   %(patched)d of %(files)d files patched" % stats)
         if not use_hashing:
             log("3. copy the file times of unchanged source files (this swift-driver has no file hashing)")
