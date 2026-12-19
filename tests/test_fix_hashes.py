@@ -31,31 +31,51 @@ PACKAGE_NAMES = {
 }
 
 
-def make_root(base, name, extra=()):
-    root = os.path.join(base, name)
-    build = os.path.join(root, ".build", "debug", "M.build")
+def module_command(root, module, package, sources, extra=()):
+    """The manifest text of a module compile in ROOT, and its arguments."""
+    build = os.path.join(root, ".build", "debug", module + ".build")
     os.makedirs(build)
     args = [
-        "-module-name", "M",
+        "-module-name", module,
         "-output-file-map", build + "/output-file-map.json",
         "-incremental", "-c", "@" + build + "/sources",
         "-I", root + "/.build/debug/Modules",
-        "-package-name", PACKAGE_NAMES[name],
+        "-package-name", package,
         "-enable-incremental-file-hashing",
     ] + list(extra)
-    write(os.path.join(root, ".build", "debug.yaml"),
-          'commands:\n  "C.M":\n    tool: shell\n    args: %s\n' % json.dumps([SWIFTC] + args), "w")
+    text = '  "C.%s":\n    tool: shell\n    inputs: %s\n    args: %s\n' % (
+        module, json.dumps(sources), json.dumps([SWIFTC] + args))
+    return text, args
+
+
+def make_root(base, name, extra=(), structure=True):
+    """A root with the module `M` in the target folder `Sources/M`. Without STRUCTURE, no `PackageStructure`."""
+    root = os.path.join(base, name)
+    # One source in the target folder is enough. The other one is generated, like `resource_bundle_accessor.swift`.
+    text, args = module_command(root, "M", PACKAGE_NAMES[name],
+                                [root + "/Sources/M/M.swift", root + "/.build/debug/M.build/derived.swift"], extra)
+    if structure:
+        folders = [root + "/Sources/M/", root + "/Package.swift"]
+        text = '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(folders) + text
+    write(os.path.join(root, ".build", "debug.yaml"), "commands:\n" + text, "w")
     return root, args
 
 
-def priors_of(root):
-    return os.path.join(root, ".build", "debug", "M.build", "primary.priors")
+def add_module(root, module, package, sources):
+    """Add a module compile to the manifest of ROOT. Return its arguments."""
+    text, args = module_command(root, module, package, sources)
+    write(os.path.join(root, ".build", "debug.yaml"), text, "a")
+    return args
 
 
-def write_priors(root, args):
+def priors_of(root, module="M"):
+    return os.path.join(root, ".build", "debug", module + ".build", "primary.priors")
+
+
+def write_priors(root, args, module="M"):
     """A build record: some bytes, a file hash, and the arguments hash."""
     h = argshash.compute_hash(TABLE, args, argshash.swift_driver_path(SWIFTC))
-    write(priors_of(root), b"DDEP\x00" + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
+    write(priors_of(root, module), b"DDEP\x00" + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
     return h
 
 
@@ -63,9 +83,9 @@ class FixHashes(unittest.TestCase):
     def setUp(self):
         self.base = os.path.realpath(tempfile.mkdtemp())
 
-    def clone_record(self, old, new):
+    def clone_record(self, old, new, module="M"):
         """What `restore` does: NEW gets a copy of OLD's build record."""
-        copy(priors_of(old), priors_of(new))
+        copy(priors_of(old, module), priors_of(new, module))
 
     def test_same_command_line_in_a_new_folder_is_patched(self):
         old, old_args = make_root(self.base, "wt-a")
@@ -96,6 +116,43 @@ class FixHashes(unittest.TestCase):
         write_priors(old, old_args)
         self.clone_record(old, new)
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
+
+    def test_a_dependency_keeps_its_package_name(self):
+        # A git dependency in edit mode, and a path dependency in NEW: another identity, the same source path (#33).
+        # The first case is the control: a dependency with the same identity is patched.
+        for new_package, status in (("lib_one", "patched"), ("lib_two", "command line changed")):
+            with self.subTest(new_package=new_package):
+                base = os.path.realpath(tempfile.mkdtemp())
+                sources = [os.path.join(base, "lib-two", "Sources", "D", "D.swift")]
+                old, old_args = make_root(base, "wt-a")
+                new, _ = make_root(base, "wt-b")
+                old_dependency = add_module(old, "D", "lib_one", sources)
+                add_module(new, "D", new_package, sources)
+                write_priors(old, old_args)
+                write_priors(old, old_dependency, "D")
+                self.clone_record(old, new)
+                self.clone_record(old, new, "D")
+                self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched"), ("D", status)])
+
+    def test_a_module_with_the_name_of_the_root_package_and_no_source_in_a_target_folder_is_patched(self):
+        # The runner of the tests has only a generated source. It still has the name of the root package.
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b")
+        old_runner = add_module(old, "R", "wt_a", [old + "/.build/debug/R.build/runner.swift"])
+        add_module(new, "R", "wt_b", [new + "/.build/debug/R.build/runner.swift"])
+        write_priors(old, old_args)
+        write_priors(old, old_runner, "R")
+        self.clone_record(old, new)
+        self.clone_record(old, new, "R")
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched"), ("R", "patched")])
+
+    def test_without_package_structure_no_name_is_moved(self):
+        # We cannot tell the modules of the root package. The safe answer: the module is built again.
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b", structure=False)
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "command line changed")])
 
     def test_dry_run_changes_nothing(self):
         old, old_args = make_root(self.base, "wt-a")

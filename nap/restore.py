@@ -60,6 +60,12 @@ def _package_names(root, configuration):
     return {manifest.module_name(argv[1:]): argshash.package_name(argv[1:]) for argv in commands}
 
 
+def _root_package_names(root, configuration):
+    """The `-package-name` of the root package in the manifest of ROOT, as a set. Empty if we cannot tell."""
+    commands = manifest.root_compile_commands(manifest.manifest_path(root, configuration))
+    return {argshash.package_name(argv[1:]) for argv in commands} - {None}
+
+
 def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     """Put the right arguments hash into the build records of NEW.
 
@@ -71,12 +77,17 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     compiler then builds that module again. This is slow but correct.
 
     Moving back needs OLD's `-package-name`. We read it from OLD's manifest.
+    We move it only in the modules that have the name of the root package (the
+    runner of the tests is one of them). A dependency can get a new name and
+    keep its source paths (a git dependency in edit mode, and a path dependency
+    in NEW). Moving its name back would hide the change.
 
     Returns a list of (module, status). Status is one of "patched",
     "already right", "command line changed", "no build record", "unknown option".
     """
     table = table or Table()
     old_packages = _package_names(old, configuration)
+    root_names = _root_package_names(new, configuration)
     result = []
     for argv in manifest.compile_commands(manifest.manifest_path(new, configuration)):
         swiftc, args = argv[0], argv[1:]
@@ -88,7 +99,8 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
         driver = argshash.swift_driver_path(swiftc)
         try:
             mine = argshash.compute_hash(table, args, driver)
-            moved = argshash.move_args(args, new, old, old_packages.get(module))
+            package = old_packages.get(module) if argshash.package_name(args) in root_names else None
+            moved = argshash.move_args(args, new, old, package)
             theirs = argshash.compute_hash(table, moved, driver)
         except argshash.ParseError:
             result.append((module, "unknown option"))

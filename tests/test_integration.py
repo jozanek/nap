@@ -497,6 +497,46 @@ class GitDependency(unittest.TestCase):
         self.assertRegex(out, r"Skipping input:.*A\.swift")
 
 
+@unittest.skipUnless(SLOW and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift and git)")
+class EditedDependency(unittest.TestCase):
+    """A git dependency in edit mode in the donor, and a path dependency on the same folder in the new worktree (#33).
+
+    The identity changes (`lib-one` to `lib-two`), and the source paths stay the same. The build must compile the
+    module again. Else, a change in the dependency can make the build fail (see docs/design.md).
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        origin = os.path.join(cls.base, "origin", "lib-one")
+        write_files(origin, SWIFT_LIBRARY)
+        git(origin, "init", "-q", "-b", "main")
+        git(origin, "add", ".")
+        git(origin, "commit", "-q", "-m", "lib")
+        git(origin, "tag", "1.0.0")
+        edited = os.path.join(cls.base, "lib-two")
+        write_files(edited, SWIFT_LIBRARY)
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor, uses_swift_library("lib-one", "file://" + origin))
+        r = subprocess.run(["swift", "package", "--package-path", cls.donor, "edit", "lib-one", "--path", edited],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def test_a_dependency_with_a_new_identity_and_the_same_source_paths_is_compiled_again(self):
+        root = os.path.join(self.base, "wt-b")
+        write_package(root, uses_swift_library("lib-two"))
+        restore.restore(self.donor, root, log=quiet)
+        out = build(root, VERBOSE)
+        self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
+        self.assertRegex(out, r"Compiling.*Lib\.swift")
+        self.assertRegex(out, r"Skipping input:.*A\.swift")  # the module of the root package is still reused
+
+
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
 class DonorWorkflow(unittest.TestCase):
     """A donor on `main` with a remote: `new` and `refresh`."""

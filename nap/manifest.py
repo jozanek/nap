@@ -55,11 +55,41 @@ def read_commands(path):
     return commands
 
 
+def _compile_argv(command):
+    """The command line of a Swift module compile, or None for any other command."""
+    argv = command.get("args")
+    if argv and "-module-name" in argv and "-output-file-map" in argv and "-incremental" in argv:
+        return argv
+    return None
+
+
 def compile_commands(path):
     """The command lines (a list of strings, program first) of the Swift module compiles."""
     for c in read_commands(path):
-        argv = c.get("args")
-        if argv and "-module-name" in argv and "-output-file-map" in argv and "-incremental" in argv:
+        argv = _compile_argv(c)
+        if argv:
+            yield argv
+
+
+def root_compile_commands(path):
+    """The command lines of the Swift module compiles of the root package.
+
+    The `PackageStructure` command lists the target folders of the root package:
+    its inputs that end in `/`. A module with a `.swift` input in one of them
+    belongs to the root package. One input is enough, because such a module can
+    also have generated sources in `.build`. A module that has only generated
+    sources (the runner of the tests) is not found.
+
+    Without `PackageStructure` we cannot tell, and no module is found.
+    """
+    commands = read_commands(path)
+    folders = tuple(
+        i for c in commands if c["name"] == "PackageStructure" for i in c.get("inputs", []) if i.endswith("/")
+    )
+    for c in commands:
+        argv = _compile_argv(c)
+        # With no folders, `startswith` is always False.
+        if argv and any(i.endswith(".swift") and i.startswith(folders) for i in c.get("inputs", [])):
             yield argv
 
 
