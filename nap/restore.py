@@ -163,6 +163,9 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
     `hashing`: does the toolchain know the file hashing flag? (None: ask the
     toolchain.) With the flag, the driver compares file contents. Without it,
     we copy the file times of unchanged files from OLD to NEW.
+
+    `log` gets one line at a time. A warning starts with "warning:". The command
+    line sends these lines to stderr.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     # Check the links before the flags. Behind a bad link, the flags are missing, and the error would blame that.
