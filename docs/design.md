@@ -166,10 +166,14 @@ path) or from the name of the repository (a URL), and the source files lie in a
 folder with that name (`../lib-two` or `.build/checkouts/lib-two`). So the
 paths of the source files change as well. The driver sees other inputs ("the
 following inputs were used in the previous compilation but not in this one")
-and compiles the module in full. We checked a path dependency with real builds,
-on Swift 6.1.2 and 6.3.3, and a git dependency on Swift 6.3.3.
-`DependencyIdentity` and `GitDependency` in `tests/test_integration.py` keep it
-checked.
+and compiles the module in full. We checked both kinds of dependency with real
+builds, on Swift 6.1.2 and 6.3.3. `DependencyIdentity` and `GitDependency` in
+`tests/test_integration.py` keep it checked. A git dependency can also be at
+another version in the new worktree (for example 1.0.0 and 1.1.0). Its identity
+and source paths stay the same, so `fix_hashes` reports `patched`. This is
+safe: git writes the changed files with new content and a new file time, so the
+driver compiles them. We checked it by hand on Swift 6.3.3, with and without the
+hashing flag. No test covers it, and we did not run it on 6.1.2.
 
 **Known gap.** The identity can change while the paths of the source files stay
 the same. Example: the donor has a git dependency in edit mode
