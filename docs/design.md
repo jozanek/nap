@@ -160,13 +160,25 @@ changed (a flag, a define, a dependency), and we leave the record alone.
 The move changes `-package-name` in every module, also in the modules of
 dependencies. So a dependency with a new identity (for example `../lib-two` in
 place of `../lib-one`) gets `patched` too, and the driver sees the same
-arguments. This is still safe. SwiftPM takes the identity of a path dependency
-from its folder name, so the paths of its source files change as well. The
-driver sees other inputs ("the following inputs were used in the previous
-compilation but not in this one") and compiles the module in full. We checked a
-path dependency with real builds, on Swift 6.1.2 and 6.3.3. `DependencyIdentity`
-in `tests/test_integration.py` keeps it checked. We did not check a dependency
-from a URL.
+arguments. This is safe when both worktrees use a path dependency. SwiftPM
+takes the identity of a path dependency from its folder name, so the paths of
+its source files change as well. The driver sees other inputs ("the following
+inputs were used in the previous compilation but not in this one") and compiles
+the module in full. We checked this with real builds, on Swift 6.1.2 and 6.3.3.
+`DependencyIdentity` in `tests/test_integration.py` keeps it checked.
+
+**Known gap.** The identity can change while the paths of the source files stay
+the same. Example: the donor has a git dependency in edit mode
+(`swift package edit lib-one --path P`), and the new worktree has
+`.package(path: P)`. Then `fix_hashes` reports `patched`, and the driver skips
+the module. After a change in that dependency, the build can fail. We saw
+`cannot find 'core' in scope`, where one module of the dependency calls a
+`package` function of another. The build passed again after we changed a file
+of the other module. We saw this on Swift 6.3.3 only. The gap comes from moving
+`-package-name` in every module, not only in the modules of the root package.
+Issue #20 tracks it.
+
+We did not check a dependency from a URL that is not in edit mode.
 
 A mistake in our options table can only make the two hashes differ from what
 the driver computes. Then the driver sees a different hash in the end and

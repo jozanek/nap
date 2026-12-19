@@ -401,13 +401,9 @@ class SiblingFolder(unittest.TestCase):
 
 @unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
 class DependencyIdentity(unittest.TestCase):
-    """A dependency that gets a new identity in the new worktree.
+    """A path dependency that gets a new identity in the new worktree.
 
-    `restore` moves the `-package-name` of every module back to the name in the donor,
-    not only the name of the root package. So the hash of a dependency module
-    looks the same, although its identity changed. The build must still compile that
-    module again. It does: the identity comes from the folder of the dependency,
-    so the paths of its source files change too, and the driver sees this.
+    The build must compile that module again. See docs/design.md ("The check that makes it safe").
     """
 
     @classmethod
