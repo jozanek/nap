@@ -72,6 +72,36 @@ let package = Package(
     "Sources/Tiny/A.swift": "import CLib\npublic func a() -> Int { Int(clib()) - 3 }\n",
 }
 
+# A package with a Swift module. SwiftPM gives that module a `-package-name` from the folder name of the package.
+SWIFT_LIBRARY = {
+    "Package.swift": (
+        "// swift-tools-version: 5.9\nimport PackageDescription\n"
+        'let package = Package(name: "Lib", products: [.library(name: "Lib", targets: ["Lib"])], '
+        'targets: [.target(name: "Lib")])\n'
+    ),
+    "Sources/Lib/Lib.swift": "public func lib() -> Int { 4 }\n",
+}
+
+
+def uses_swift_library(folder):
+    """The tiny package with a dependency on SWIFT_LIBRARY in the folder `../FOLDER`."""
+    return {
+        "Package.swift": """// swift-tools-version: 5.9
+import PackageDescription
+let package = Package(
+    name: "Tiny",
+    dependencies: [.package(path: "../%s")],
+    targets: [
+        .target(name: "Tiny", dependencies: [.product(name: "Lib", package: "%s")]),
+        .executableTarget(name: "tiny-cli", dependencies: ["Tiny"]),
+        .testTarget(name: "TinyTests", dependencies: ["Tiny"]),
+    ]
+)
+"""
+        % (folder, folder),
+        "Sources/Tiny/A.swift": "import Lib\npublic func a() -> Int { lib() - 3 }\n",
+    }
+
 
 def write_files(root, files):
     for name, text in files.items():
@@ -367,6 +397,44 @@ class SiblingFolder(unittest.TestCase):
         self.assertEqual((files_with(wrong, new_build), module_files_with(wrong, new_build)), (0, 0))
         out = build(new, VERBOSE)
         self.assertRegex(out, r"Skipping input:.*A\.swift")
+
+
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class DependencyIdentity(unittest.TestCase):
+    """A path dependency that gets a new identity in the new worktree.
+
+    The build must compile that module again. See docs/design.md ("The check that makes it safe").
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        write_files(os.path.join(cls.base, "lib-one"), SWIFT_LIBRARY)
+        write_files(os.path.join(cls.base, "lib-two"), SWIFT_LIBRARY)  # the same module, in another folder
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor, uses_swift_library("lib-one"))
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def restored_build(self, name, dependency):
+        root = os.path.join(self.base, name)
+        write_package(root, uses_swift_library(dependency))
+        restore.restore(self.donor, root, log=quiet)
+        return build(root, VERBOSE)
+
+    def test_a_dependency_with_the_same_identity_is_not_compiled_again(self):
+        # The control: without it, the next test could pass because every restore compiles the dependency again.
+        out = self.restored_build("wt-b", "lib-one")
+        self.assertRegex(out, r"Skipping input:.*Lib\.swift")
+
+    def test_a_dependency_with_a_new_identity_is_compiled_again(self):
+        out = self.restored_build("wt-c", "lib-two")
+        self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
+        self.assertRegex(out, r"Compiling.*Lib\.swift")
+        self.assertRegex(out, r"Skipping input:.*A\.swift")  # the module of the root package is still reused
 
 
 @unittest.skipUnless(SLOW and HASHING and shutil.which("git"), "set NAP_SLOW=1 (needs macOS, Swift 6.3 or newer and git)")
