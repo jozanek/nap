@@ -160,12 +160,16 @@ changed (a flag, a define, a dependency), and we leave the record alone.
 The move changes `-package-name` in every module, also in the modules of
 dependencies. So a dependency with a new identity (for example `../lib-two` in
 place of `../lib-one`) gets `patched` too, and the driver sees the same
-arguments. This is safe when both worktrees use a path dependency. SwiftPM
-takes the identity of a path dependency from its folder name, so the paths of
-its source files change as well. The driver sees other inputs ("the following
-inputs were used in the previous compilation but not in this one") and compiles
-the module in full. We checked this with real builds, on Swift 6.1.2 and 6.3.3.
-`DependencyIdentity` in `tests/test_integration.py` keeps it checked.
+arguments. This is safe when both worktrees use a path dependency or a
+dependency from a git URL. SwiftPM takes the identity from the folder name (a
+path) or from the name of the repository (a URL), and the source files lie in a
+folder with that name (`../lib-two` or `.build/checkouts/lib-two`). So the
+paths of the source files change as well. The driver sees other inputs ("the
+following inputs were used in the previous compilation but not in this one")
+and compiles the module in full. We checked a path dependency with real builds,
+on Swift 6.1.2 and 6.3.3, and a git dependency on Swift 6.3.3.
+`DependencyIdentity` and `GitDependency` in `tests/test_integration.py` keep it
+checked.
 
 **Known gap.** The identity can change while the paths of the source files stay
 the same. Example: the donor has a git dependency in edit mode
@@ -177,8 +181,6 @@ the module. After a change in that dependency, the build can fail. We saw
 of the other module. We saw this on Swift 6.3.3 only. The gap comes from moving
 `-package-name` in every module, not only in the modules of the root package.
 Issue #33 tracks it.
-
-We did not check a dependency from a URL that is not in edit mode.
 
 A mistake in our options table can only make the two hashes differ from what
 the driver computes. Then the driver sees a different hash in the end and
