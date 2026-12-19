@@ -21,8 +21,11 @@ def _build_tests(args):
 def _log(text):
     """Show a line of progress on stdout. A line that starts with `warning:` goes to stderr, like an `error:` line."""
     stream = sys.stderr if text.startswith("warning:") else sys.stdout
-    # With a pipe, stdout is buffered. Without the flush, `2>&1` would show a warning before the lines that came first.
-    print(text, file=stream, flush=True)
+    try:
+        # With a pipe, stdout is buffered. Without the flush, `2>&1` would show a warning before the lines that came first.
+        print(text, file=stream, flush=True)
+    except BrokenPipeError:
+        pass  # The reader is gone, for example `| head -1`. An error here would stop the work, or its rollback.
 
 
 def cmd_build(args):
@@ -51,7 +54,7 @@ def cmd_restore(args):
 
 
 def cmd_refresh(args):
-    return worktree.refresh(args.donor, args.remote, args.branch)
+    return worktree.refresh(args.donor, args.remote, args.branch, log=_log)
 
 
 def cmd_new(args):
