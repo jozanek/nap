@@ -1,7 +1,6 @@
 """`fix_hashes` on a made-up build folder (no Swift needed)."""
 import contextlib
 import io
-import json
 import os
 import shutil
 import subprocess
@@ -10,76 +9,8 @@ import unittest
 from unittest import mock
 
 from nap import argshash, cli, flags, manifest, restore, swift
-from nap.options import Table
 
-from .util import copy, git, read, warnings_in, write
-
-TABLE = Table()
-SWIFTC = "/t/usr/bin/swiftc"
-# The `-package-name` that SwiftPM (Swift 6.3) gave to these folder names.
-# We read them from real manifests, we did not compute them.
-PACKAGE_NAMES = {
-    "wt-a": "wt_a",
-    "wt-b": "wt_b",
-    "wt.b": "wt_b",
-    "Wt.A-b": "wt_a_b",
-    "with space": "with_space",
-    "x+y": "x_y",
-    "1wt-b": "_wt_b",
-    "12-ab": "_2_ab",
-    "wt-é": "wt_é",
-}
-
-
-def module_command(root, module, package, sources, extra=()):
-    """The manifest text of a module compile in ROOT, and its arguments."""
-    build = os.path.join(root, ".build", "debug", module + ".build")
-    os.makedirs(build)
-    args = [
-        "-module-name", module,
-        "-output-file-map", build + "/output-file-map.json",
-        "-incremental", "-c", "@" + build + "/sources",
-        "-I", root + "/.build/debug/Modules",
-        "-package-name", package,
-        "-enable-incremental-file-hashing",
-    ] + list(extra)
-    text = '  "C.%s":\n    tool: shell\n    inputs: %s\n    args: %s\n' % (
-        module, json.dumps(sources), json.dumps([SWIFTC] + args))
-    return text, args
-
-
-def make_root(base, name, extra=(), structure=True, folders=()):
-    """A root with the module `M` in the target folder `Sources/M`. Without STRUCTURE, no `PackageStructure`.
-
-    FOLDERS are more folders that `PackageStructure` lists.
-    """
-    root = os.path.join(base, name)
-    # One source in the target folder is enough. The other one is generated, like `resource_bundle_accessor.swift`.
-    text, args = module_command(root, "M", PACKAGE_NAMES[name],
-                                [root + "/Sources/M/M.swift", root + "/.build/debug/M.build/derived.swift"], extra)
-    if structure:
-        inputs = [root + "/Sources/M/"] + list(folders) + [root + "/Package.swift"]
-        text = '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(inputs) + text
-    write(os.path.join(root, ".build", "debug.yaml"), "commands:\n" + text, "w")
-    return root, args
-
-
-def add_module(root, module, package, sources):
-    """Add a module compile to the manifest of ROOT. Return its arguments."""
-    text, args = module_command(root, module, package, sources)
-    write(os.path.join(root, ".build", "debug.yaml"), text, "a")
-    return args
-
-
-def priors_of(root, module="M"):
-    return os.path.join(root, ".build", "debug", module + ".build", "primary.priors")
-
-
-def write_priors(root, args, module="M"):
-    """A build record: some bytes, a file hash, and the arguments hash."""
-    h = argshash.compute_hash(TABLE, args, argshash.swift_driver_path(SWIFTC))
-    write(priors_of(root, module), b"DDEP\x00" + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
-    return h
+from .util import SWIFTC, TABLE, add_module, copy, git, make_root, priors_of, read, warnings_in, write, write_priors
 
 
 class FixHashes(unittest.TestCase):

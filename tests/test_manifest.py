@@ -1,4 +1,3 @@
-import json
 import os
 import tempfile
 import unittest
@@ -72,7 +71,7 @@ class Manifest(unittest.TestCase):
     def root_modules(self, text):
         with open(self.path, "w") as f:
             f.write(text)
-        return [manifest.module_name(argv[1:]) for argv in manifest.root_compile_commands(self.path)]
+        return [argv[2] for argv, in_root in manifest.compile_commands_by_root(self.path) if in_root]
 
     def test_the_root_modules_have_a_source_in_a_target_folder(self):
         # Not found: Dep (another package), Runner (only a generated source), TinyX (its folder only starts
@@ -92,22 +91,10 @@ class Manifest(unittest.TestCase):
     def test_compile_commands_only_return_module_compiles(self):
         found = list(manifest.compile_commands(self.path))
         self.assertEqual(len(found), 1)
-        self.assertEqual(manifest.module_name(found[0][1:]), "Tiny")
+        self.assertEqual(found[0][:3], ["/t/bin/swiftc", "-module-name", "Tiny"])
 
     def test_link_outputs_skip_virtual_nodes(self):
         self.assertEqual(manifest.link_outputs(self.path), ["/r/.build/debug/tiny-cli"])
-
-    def test_priors_sit_next_to_the_output_file_map(self):
-        args = list(manifest.compile_commands(self.path))[0][1:]
-        self.assertEqual(manifest.priors_path(args), "/r/.build/debug/Tiny.build/primary.priors")
-
-    def test_priors_are_named_after_the_swiftdeps_file_of_the_output_file_map(self):
-        folder = tempfile.mkdtemp()
-        for name in ("primary", "master"):
-            ofm = os.path.join(folder, name + ".json")
-            with open(ofm, "w") as f:
-                json.dump({"": {"swift-dependencies": "/x/%s.swiftdeps" % name}}, f)
-            self.assertEqual(manifest.priors_path(["-output-file-map", ofm]), os.path.join(folder, name + ".priors"))
 
 
 if __name__ == "__main__":

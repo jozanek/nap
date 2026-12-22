@@ -80,8 +80,8 @@ def nothing_to_restore(name):
     )
 
 
-def root_compile_commands(path):
-    """The command lines of the Swift module compiles of the root package.
+def compile_commands_by_root(path):
+    """Every command line of `compile_commands`, as (command line, does the module belong to the root package?).
 
     The `PackageStructure` command lists the target folders of the root package:
     its inputs that end in `/`. It also lists the output folders of prebuild
@@ -89,9 +89,9 @@ def root_compile_commands(path):
     source in `.build`. A module with another `.swift` input in a listed folder
     belongs to the root package. One such input is enough, because the module
     can also have generated sources. A module that has only generated sources
-    (the runner of the tests) is not found.
+    (the runner of the tests) gets False.
 
-    Without `PackageStructure` we cannot tell, and no module is found.
+    Without `PackageStructure` we cannot tell, and every module gets False.
     """
     commands = read_commands(path)
     build = os.path.dirname(path) + "/"
@@ -100,10 +100,11 @@ def root_compile_commands(path):
     )
     for c in commands:
         argv = _compile_argv(c)
+        if not argv:
+            continue
         sources = [i for i in c.get("inputs", []) if i.endswith(".swift") and not i.startswith(build)]
         # With no folders, `startswith` is always False.
-        if argv and any(i.startswith(folders) for i in sources):
-            yield argv
+        yield argv, any(i.startswith(folders) for i in sources)
 
 
 def link_outputs(path):
@@ -113,30 +114,3 @@ def link_outputs(path):
         if str(c.get("description", "")).startswith("Linking "):
             files.extend(o for o in c.get("outputs", []) if not o.startswith("<"))
     return files
-
-
-def module_name(args):
-    return args[args.index("-module-name") + 1]
-
-
-def priors_path(args):
-    """The build record of a module (`<name>.priors`) sits next to its output file map.
-
-    swift-driver names it after the `swift-dependencies` file of the output file
-    map: `primary.swiftdeps` gives `primary.priors` (SwiftPM 6.3), and
-    `master.swiftdeps` gives `master.priors` (SwiftPM 6.1). If we cannot read the
-    map (for example before the first build), we use `primary.priors`.
-    """
-    for i, a in enumerate(args):
-        if a == "-output-file-map":
-            ofm = args[i + 1]
-            name = "primary"
-            try:
-                with open(ofm, encoding="utf-8") as f:
-                    deps = json.load(f).get("", {}).get("swift-dependencies")
-                if deps:
-                    name = os.path.splitext(os.path.basename(deps))[0]
-            except (OSError, ValueError, AttributeError):
-                pass
-            return os.path.join(os.path.dirname(ofm), name + ".priors")
-    return None
