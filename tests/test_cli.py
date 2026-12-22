@@ -6,7 +6,7 @@ import unittest
 
 from unittest import mock
 
-from nap import cli, manifest, restore as restore_mod, swift, worktree
+from nap import cli, flags, manifest, restore as restore_mod, swift, worktree
 
 
 def run_cli(*argv):
@@ -28,15 +28,15 @@ class Options(unittest.TestCase):
 
     def test_restore_options_work_after_the_folders(self):
         for argv in (
-            ["restore", "--force", "--no-tests", "--configuration", "release", "a", "b"],
-            ["restore", "a", "b", "--force", "--no-tests", "--configuration", "release"],
+            ["restore", "--force", "--no-tests", "a", "b"],
+            ["restore", "a", "b", "--force", "--no-tests"],
         ):
             with self.subTest(argv=argv):
                 call = self.restore_call(*argv)
                 self.assertEqual(call.args, ("a", "b", None))
                 self.assertEqual(
                     call.kwargs,
-                    {"build_tests": False, "force": True, "configuration": "release", "log": cli._log},
+                    {"build_tests": False, "force": True, "log": cli._log},
                 )
 
     def test_restore_flags_after_the_dashes_stay_flags(self):
@@ -167,8 +167,30 @@ class NoBuild(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("`nap build %s`" % self.root, err)
 
-    def test_a_release_build_needs_the_release_flag(self):
-        code, _, err = run_cli("doctor", self.root, "--configuration", "release")
+    def test_doctor_says_that_a_release_build_can_not_be_checked(self):
+        flags.save(self.root, flags.Settings(True, ["-c", "release"]))
+        code, out, err = run_cli("doctor", self.root)
+        self.assertEqual(code, 2)
+        self.assertIn("%s is a release build" % self.root, err)
+        self.assertNotIn("do not match", out)
+
+    def test_trim_uses_the_saved_configuration(self):
+        flags.save(self.root, flags.Settings(True, ["-c", "release"]))
+        code, _, err = run_cli("trim", self.root)
+        self.assertEqual(code, 2)
+        self.assertIn("release.yaml does not exist", err)
+        self.assertIn("`nap build %s`" % self.root, err)
+        self.assertNotIn("replaces the saved flags", err)
+
+    def test_trim_of_a_debug_build_with_saved_release_flags_warns_about_the_saved_flags(self):
+        flags.save(self.root, flags.Settings(True, ["-c", "release"]))
+        code, _, err = run_cli("trim", self.root, "--configuration", "debug")
+        self.assertEqual(code, 2)
+        self.assertIn("debug.yaml does not exist", err)
+        self.assertIn("`nap build %s -- -c debug`" % self.root, err)
+
+    def test_trim_of_a_release_build_needs_the_release_flag(self):
+        code, _, err = run_cli("trim", self.root, "--configuration", "release")
         self.assertEqual(code, 2)
         self.assertIn("release.yaml does not exist", err)
         self.assertIn("`nap build %s -- -c release`" % self.root, err)

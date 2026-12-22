@@ -135,6 +135,8 @@ def check_old_build(old, configuration="debug", hashing=None):
 
     `hashing`: does the toolchain know the file hashing flag? (None: ask the toolchain.)
     """
+    if configuration == "release":
+        return [flags_mod.release_problem("OLD")]
     use_hashing = swift.supports_hashing() if hashing is None else hashing
     path = manifest.manifest_path(old, configuration)
     try:
@@ -151,14 +153,14 @@ def check_old_build(old, configuration="debug", hashing=None):
     return problems
 
 
-def restore(old, new, raw_flags=None, build_tests=None, force=False, configuration="debug", log=print, hashing=None):
+def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
     `raw_flags` are the `swift build` flags of the old build. If they are None,
     the flags that `nap build` saved in OLD are used.
 
-    `build_tests`: did the old build build the test targets? None uses the
-    choice saved in OLD; with flags given by the caller, None means True.
+    `build_tests`: did the old build build the test targets? `flags.decide`
+    joins it with the choice saved in OLD.
 
     `hashing`: does the toolchain know the file hashing flag? (None: ask the
     toolchain.) With the flag, the driver compares file contents. Without it,
@@ -174,22 +176,14 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
         if problem:
             raise RestoreError(problem)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
-    saved_tests = True
-    if raw_flags:
-        # The donor has the hashing flag (we check it below), so NEW must have it too.
-        args = flags_mod.split_flags(raw_flags)
-        if use_hashing:
-            args = flags_mod.ensure_hashing(args)
-    else:
-        saved = flags_mod.load(old)
-        if saved is None:
-            raise RestoreError(
-                "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
-                % (old, old)
-            )
-        saved_tests, args = saved
-    if build_tests is None:
-        build_tests = saved_tests
+    saved = flags_mod.load(old)
+    if saved is None and not raw_flags:
+        raise RestoreError(
+            "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
+            % (old, old)
+        )
+    # The donor has the hashing flag (we check it below), so NEW must have it too.
+    settings = flags_mod.decide(saved, raw_flags, build_tests, use_hashing)
     if old == new:
         raise RestoreError("OLD and NEW are the same folder")
     problem = relocate.root_problem(old, new)
@@ -201,7 +195,7 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
         raise RestoreError("%s is not a folder" % new)
     if os.path.exists(os.path.join(new, ".build")):
         raise RestoreError("%s/.build exists already" % new)
-    problems = check_old_build(old, configuration, use_hashing)
+    problems = check_old_build(old, settings.configuration, use_hashing)
     if problems and not force:
         raise RestoreError("\n".join(problems) + "\nUse --force to go on.")
     for p in problems:
@@ -228,14 +222,12 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
             log("3. file times: nothing to do, the driver compares file contents")
         log("4. plan the build")
         _run(
-            ["swift", "build", "--package-path", new, "--print-manifest-job-graph"]
-            + (["--build-tests"] if build_tests else [])
-            + args,
+            swift.build_command(new, ["--print-manifest-job-graph"] + settings.flags, settings.build_tests),
             "planning the build in %s" % new,
         )
         log("5. fix the arguments hashes")
-        result = fix_hashes(old, new, configuration=configuration)
-        flags_mod.save(new, build_tests, args)
+        result = fix_hashes(old, new, configuration=settings.configuration)
+        flags_mod.save(new, settings)
     except BaseException:
         _remove_clone(clone, log)
         raise
@@ -243,7 +235,7 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, configurati
         log("   %-28s %s" % (module, status))
     # If the donor has no saved flags and every module matched, the flags that
     # we got are proven to be the flags of the donor build. Save them there too.
-    if raw_flags and flags_mod.load(old) is None and result and all(s == "patched" for _, s in result):
-        flags_mod.save(old, build_tests, args)
+    if saved is None and result and all(s == "patched" for _, s in result):
+        flags_mod.save(old, settings)
         log("   the flags are right: saved them in %s too" % old)
     return result

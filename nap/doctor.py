@@ -8,12 +8,19 @@ is newer than the options table (see `nap gen-options`).
 """
 import os
 
-from . import argshash, manifest
+from . import argshash, flags as flags_mod, manifest
 from .options import Table
 
 
-def doctor(root, table=None, configuration="debug"):
+class DoctorError(Exception):
+    pass
+
+
+def doctor(root, table=None):
     """Return a list of (module, status). Status is "match", "no match", "no build record" or "unknown option"."""
+    configuration = flags_mod.saved_configuration(root)
+    if configuration == "release":
+        raise DoctorError(flags_mod.release_problem(root))
     table = table or Table()
     out = []
     for argv in manifest.compile_commands(manifest.manifest_path(root, configuration)):

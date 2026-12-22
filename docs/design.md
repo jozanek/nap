@@ -215,6 +215,31 @@ builds in full. It cannot make the driver skip something it should compile.
 `nap doctor ROOT` checks the table against your toolchain: for every
 module of a finished build, our hash must be in the build record.
 
+## How a folder was built
+
+`flags.py` answers this question for every command. `decide` joins the saved
+settings with the flags and the `--no-tests` that the user gives. `build` and
+`restore` both use it, so they cannot differ.
+
+**The configuration comes from the flags.** `swift build` takes `-c release` as
+a flag, and `nap.json` saves it with the others. A second value next to the
+flags could contradict them. This happened: `nap new` looked for `debug.yaml` in
+a donor with the saved flags `-c release`, and said that the build did not
+exist. So `nap.json` has no field for the configuration, and only `trim` has the
+option `--configuration`. A folder can hold a debug and a release build, and
+both have binaries to delete.
+
+**The hashing flag is added to saved flags too.** Flags that were saved with
+Xcode 16 do not have it. Without this rule, `restore` refuses such a donor after
+an update to Xcode 26, and a new `nap build` does not help.
+
+**A release donor is refused.** In a release build, SwiftPM passes
+`-whole-module-optimization` and not `-incremental` (we read this in the source
+of SwiftPM 6.1 and 6.3). The driver then compiles each module in full, so there
+are no unchanged files to skip. The flags alone decide this. We do not look in
+the manifest for a build where someone turned whole module optimization off.
+`--force` is the way out for that rare case.
+
 ## `build.db` is not restored
 
 llbuild keeps a database of command signatures. The signatures contain the

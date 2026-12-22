@@ -52,13 +52,13 @@ for you. If you call `swift build` yourself, give the same flags every time
 
 | Command | What it does |
 |---|---|
-| `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved after a build that worked. Adds the file hashing flag. `--no-tests` skips the test targets, and this choice is saved too. Without `--no-tests`, the saved choice is used. To build the test targets again, give the flags again after `--`. |
+| `build ROOT [-- FLAGS]` | `swift build` with the saved flags. Flags that you give are saved after a build that worked. Adds the file hashing flag if your toolchain knows it, also to saved flags. `--no-tests` skips the test targets, and this choice is saved too. Without `--no-tests`, the saved choice is used. To build the test targets again, give the flags again after `--`. |
 | `test ROOT [-- ARGS]` | `swift test` with the saved flags. |
 | `restore OLD NEW [-- FLAGS]` | Clone `OLD/.build` to `NEW/.build`, replace the root path, plan the build, fix the compiler argument hashes. The flags default to the ones saved in OLD, and so does the choice of `--no-tests`. If OLD has none (it was built with plain `swift build`), give them after `--`. If every module matches, the flags are proven right, and `nap` saves them in OLD too. |
 | `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
 | `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
-| `trim ROOT [--dry-run]` | Delete the output files of the link commands. |
-| `status OLD NEW` | Check that OLD is a good donor for NEW (path length, hashing flag, saved flags, commit difference). |
+| `trim ROOT [--dry-run] [--configuration debug\|release]` | Delete the output files of the link commands. Without `--configuration`, it uses the configuration in the saved flags. |
+| `status OLD NEW` | Check that OLD is a good donor for NEW (path length, debug build, hashing flag, saved flags, commit difference). |
 | `doctor ROOT` | Check that this tool computes the same argument hash as your `swift-driver`. |
 | `gen-options Options.swift OUT.json` | Make a new options table for a newer `swift-driver`. |
 
@@ -177,8 +177,13 @@ Other facts from the same test:
   command line. The tool then leaves that module alone and the compiler
   builds it in full. This is safe, but there is no speed-up. Use
   `nap build` and `nap test`: they always use the saved flags.
-- **Only the SwiftPM native build system, debug builds.** Release builds,
-  `xcodebuild` and Xcode projects are not tested.
+- **Debug builds only.** In a release build, SwiftPM compiles each module as a
+  whole, so a restore saves nothing. nap reads `-c release` from the flags.
+  `restore` and `new` then refuse the donor, `status` reports it, and `doctor`
+  stops with the same message. `--force` goes on, but every module compiles in
+  full. `build`, `test` and `trim` do not refuse a release build.
+- **Only the SwiftPM native build system.** `xcodebuild` and Xcode projects are
+  not tested.
 - **Swift modules only.** A C, C++ or Objective-C target compiles again after
   a restore. Clang keeps no state between builds, and its command line holds
   the new root path. In a test with a small C target, the build after a
@@ -207,7 +212,7 @@ issue and add the output of `nap doctor`, `swift --version`,
 
 We tested one app with Xcode 26 and Swift 6.3.3, and a small package on
 Xcode 16.4 (Swift 6.1.2) in CI. Projects with plug-ins,
-macros, binary targets or release builds may behave differently.
+macros or binary targets may behave differently.
 
 ## Why it is safe
 
