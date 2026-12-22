@@ -240,6 +240,45 @@ a release build, and not for Embedded Swift (we read this in the source of Swift
 6.1 and 6.3). The driver then compiles each module in full. So a release donor is
 refused, with no rule for the word `release`.
 
+## The checks before a restore
+
+`donor.check` judges a donor and the folder that gets its build. `restore`, `new`
+and `status` all use it. Before, each command had its own list of checks, in its
+own order. A rule for symlinks then needed three fixes, one for each command, and
+`status` showed no problem in cases where `restore` stopped. Now `PROBLEM` in `status`
+means that `nap restore OLD NEW` would stop, and the words are the same.
+
+The order is fixed:
+
+1. OLD and NEW are the same folder. Then we check nothing else.
+2. `.build` in OLD is a symlink, or it is missing.
+3. In NEW, `.build` is a symlink or exists already, or NEW is not a folder.
+4. The root paths do not fit.
+5. OLD has no saved flags, and the user gave none.
+6. The build in OLD: no manifest, no Swift module that compiles file by file (as
+   in a release build), or no hashing flag.
+7. The folders are on different volumes. This is only a warning.
+
+**The paths come before the flags.** No build can solve a path problem. In the
+other order, the error first asked for a full build, and only after it said that
+the paths do not fit.
+
+**The error shows all problems, but not their results.** Behind a `.build` link to
+nothing, the flags and the manifest are missing too. The advice to build OLD again
+would be wrong. So a problem in check 2 leaves out checks 5 and 6.
+
+**`--force` skips only check 6.** With these problems, a restore is slow but
+correct. The other checks protect the donor, or a restore cannot work without them.
+
+**`nap new` checks two times.** The first check runs before git changes, and it
+leaves out check 3, because NEW does not exist yet. For check 7, it takes the
+nearest folder above NEW that exists. Then `restore` checks again. This is not a
+waste: the branch itself can hold a `.build` symlink, and only git can show it.
+`new` gives the toolchain answer to `restore`, so `swiftc` starts only once.
+
+A symlink can also appear after the checks. So `restore` looks at `.build` in NEW
+again after the copy, before it patches a file.
+
 ## `build.db` is not restored
 
 llbuild keeps a database of command signatures. The signatures contain the

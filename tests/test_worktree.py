@@ -211,38 +211,43 @@ class GitArguments(WithDonor):
 
 
 class NewWorktreePreflight(WithDonor):
-    """`new` refuses a bad donor before it changes git."""
+    """`new` refuses a bad donor before it changes git. `test_donor.py` tests the checks."""
 
-    def refuse_new(self):
-        """Run `new`, which must refuse. The helper passes force=True: --force does not skip this refusal."""
-        with mock.patch.object(restore, "restore"):
-            with self.assertRaisesRegex(worktree.WorktreeError, "symlink"):
-                self.new_worktree("feature/login")
-        self.assertEqual(len(self.worktrees()), 1)
-        self.assertEqual(self.branches(), ["main"])
-
-    def test_a_symlinked_build_folder_in_the_donor_is_refused_before_git_changes(self):
-        build = os.path.join(self.donor, ".build")
-        os.rename(build, os.path.join(self.base, "elsewhere"))  # the saved flags go with it
-        os.symlink(os.path.join(self.base, "elsewhere"), build)
-        self.refuse_new()
-
-    def test_a_symlink_to_nothing_is_refused_as_a_symlink(self):
-        # Without the check, the error would say that the donor has no saved flags.
+    def test_a_bad_donor_is_refused_before_git_changes_also_with_force(self):
+        # The saved flags go away with the folder. The error must name the link, not the flags.
         build = os.path.join(self.donor, ".build")
         shutil.rmtree(build)
         os.symlink(os.path.join(self.base, "nowhere"), build)
-        self.refuse_new()
+        with self.assertRaisesRegex(worktree.WorktreeError, "symlink"):
+            self.new_worktree("feature/login")
+        self.assertEqual(len(self.worktrees()), 1)
+        self.assertEqual(self.branches(), ["main"])
 
-    def test_a_release_donor_is_refused_with_a_true_message(self):
-        # The build exists. `new` looked for `debug.yaml` and said "Build OLD first".
-        flags.save(self.donor, flags.Settings(True, ["-c", "release"]))
-        write(os.path.join(self.donor, ".build", "release.yaml"), "commands:\n", "w")
-        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
-            with self.assertRaises(worktree.WorktreeError) as cm:
+    def test_without_force_the_problems_of_the_manifest_stop_it_too(self):
+        with mock.patch.object(swift, "supports_hashing", return_value=False):
+            with self.assertRaisesRegex(worktree.WorktreeError, r"debug.yaml does not exist(.|\n)*Use --force"):
                 worktree.new_worktree(self.donor, "feature/login", log=lambda *_: None)
-        self.assertIn("OLD has no Swift module", str(cm.exception))
-        self.assertNotIn("does not exist", str(cm.exception))
+        self.assertEqual(len(self.worktrees()), 1)
+        self.assertEqual(self.branches(), ["main"])
+
+    def test_the_toolchain_is_asked_once_and_a_warning_comes_once(self):
+        lines = []
+        with mock.patch.object(swift, "supports_hashing", return_value=False) as asked, \
+                mock.patch.object(restore, "_run", side_effect=restore.RestoreError("at the clone")):
+            with self.assertRaisesRegex(restore.RestoreError, "at the clone"):
+                worktree.new_worktree(self.donor, "feature/login", force=True, log=lines.append)
+        self.assertEqual(asked.call_count, 1)
+        self.assertEqual(len([line for line in lines if "debug.yaml does not exist" in line]), 1, lines)
+
+    def test_a_link_in_the_branch_is_refused_when_git_has_made_the_folder(self):
+        # Only `restore` can see this link. The donor has a real `.build`, but its commit holds a link.
+        blob = os.path.join(self.base, "target")
+        write(blob, "nowhere", "w")
+        link = git(self.donor, "hash-object", "-w", blob)
+        git(self.donor, "update-index", "--add", "--cacheinfo", "120000,%s,.build" % link)
+        git(self.donor, "commit", "-q", "-m", "a link")
+        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove it"):
+            self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
 

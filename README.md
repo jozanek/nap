@@ -58,13 +58,16 @@ for you. If you call `swift build` yourself, give the same flags every time
 | `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
 | `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
 | `trim ROOT [--dry-run] [--configuration debug\|release]` | Delete the output files of the link commands. Without `--configuration`, it uses the configuration in the saved flags. |
-| `status OLD NEW` | Check that OLD is a good donor for NEW (path length, debug build, hashing flag, saved flags, commit difference). |
+| `status OLD NEW` | Check that OLD is a good donor for NEW. A `PROBLEM` line means that `nap restore OLD NEW` would stop. It uses the same checks as `restore` and `new`. It also shows the commit difference and uncommitted changes. |
 | `doctor ROOT` | Check that this tool computes the same argument hash as your `swift-driver`. |
 | `gen-options Options.swift OUT.json` | Make a new options table for a newer `swift-driver`. |
 
 The options of `nap` (`--force`, `--no-tests`, `--configuration`, `--dry-run`)
-work before or after the folders. Everything after the first `--` goes to
-`swift`, also a word that looks like an option of `nap`.
+work before or after the folders. `--force` skips only the problems of the old
+build that make a restore slow, but not wrong: a missing manifest, no Swift
+module that compiles file by file (as in a release build), or a build without
+the hashing flag. Everything after the first `--` goes to `swift`, also a word
+that looks like an option of `nap`.
 
 A value for `--remote`, `--branch` or `--base`, and a branch name for `new`,
 must not start with `-`. `nap` refuses it, because git would read it as an
@@ -188,7 +191,8 @@ Other facts from the same test:
   a restore. Clang keeps no state between builds, and its command line holds
   the new root path. In a test with a small C target, the build after a
   restore compiled the C file and skipped the Swift files.
-- **Same APFS volume.** The clone needs both folders on one volume.
+- **Same APFS volume.** The clone needs both folders on one volume. On two
+  volumes, the copy uses disk space. `restore`, `new` and `status` warn about this.
 - **File times.** If you change a file but keep its old file time (for
   example with `cp -p` or `rsync -t`), swift-driver does not see the change.
   This is how swift-driver works, with or without this tool.

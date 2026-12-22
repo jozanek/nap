@@ -2,8 +2,7 @@
 import os
 import subprocess
 
-from . import flags as flags_mod, manifest, relocate
-from .restore import check_old_build
+from . import donor, swift
 
 
 def _git(folder, *args):
@@ -12,29 +11,16 @@ def _git(folder, *args):
 
 
 def status(old, new):
-    """Return a list of lines about OLD as a donor for NEW."""
+    """Return a list of lines about OLD as a donor for NEW.
+
+    A line starts with "PROBLEM:" exactly when `nap restore OLD NEW` would stop because of it.
+    """
     old, new = os.path.realpath(old), os.path.realpath(new)
-    configuration = flags_mod.saved_configuration(old)
-    lines = []
-    problem = relocate.root_problem(old, new)
-    if problem:
-        lines.append("PROBLEM: " + problem)
-    else:
-        lines.append("ok: the root paths have the same length (%d bytes)" % len(os.fsencode(old)))
-    for role, folder in (("OLD", old), ("NEW", new)):
-        if role == "NEW" and new == old:
-            continue  # the same folder: say it once
-        problem = relocate.build_problem(os.path.join(folder, ".build"), role)
-        if problem:
-            lines.append("PROBLEM: " + problem)
-    if os.path.exists(os.path.join(new, ".build")):
-        lines.append("note: NEW has a .build folder. `restore` needs NEW without one.")
-    for p in check_old_build(old, configuration):
-        lines.append("PROBLEM: " + p)
-    if flags_mod.load(old) is None:
-        lines.append("note: OLD has no saved flags. Build it with `nap build`, or give flags to `restore`.")
-    if os.path.exists(manifest.manifest_path(old, configuration)):
-        lines.append("ok: OLD has a build manifest")
+    verdict = donor.check(old, new, hashing=swift.supports_hashing())
+    prefix = {donor.PROBLEM: "PROBLEM: ", donor.WARNING: "warning: "}
+    lines = [prefix[f.kind] + f.text for f in verdict.findings]
+    if verdict.error() is None:
+        lines.append("ok: `nap restore` can use this donor")
     head_old, head_new = _git(old, "rev-parse", "HEAD"), _git(new, "rev-parse", "HEAD")
     if head_old and head_new:
         if head_old == head_new:

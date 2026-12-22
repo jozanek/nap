@@ -15,8 +15,7 @@ import os
 import shutil
 import subprocess
 
-from . import argshash, filetimes, flags as flags_mod, manifest, relocate, swift
-from .flags import HASHING_FLAG
+from . import argshash, donor, filetimes, flags as flags_mod, manifest, relocate, swift
 from .options import Table
 
 
@@ -130,27 +129,6 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
     return result
 
 
-def check_old_build(old, configuration="debug", hashing=None):
-    """Return the problems that make OLD a bad source for a restore.
-
-    `hashing`: does the toolchain know the file hashing flag? (None: ask the toolchain.)
-    """
-    use_hashing = swift.supports_hashing() if hashing is None else hashing
-    path = manifest.manifest_path(old, configuration)
-    try:
-        commands = list(manifest.compile_commands(path))
-    except manifest.NoManifest:
-        return ["%s does not exist. Build OLD first." % path]
-    problems = []
-    if not commands:
-        problems.append(manifest.nothing_to_restore("OLD"))
-    if use_hashing and any(HASHING_FLAG not in c for c in commands):
-        problems.append(
-            "OLD was built without %s. Every changed file time would look like a change." % HASHING_FLAG
-        )
-    return problems
-
-
 def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
@@ -168,44 +146,22 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
     line sends these lines to stderr.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
-    # Check the links before the flags. Behind a bad link, the flags are missing, and the error would blame that.
-    for role, root in (("OLD", old), ("NEW", new)):
-        problem = relocate.build_problem(os.path.join(root, ".build"), role)
-        if problem:
-            raise RestoreError(problem)
     use_hashing = swift.supports_hashing() if hashing is None else hashing
+    verdict = donor.check(old, new, hashing=use_hashing, given=raw_flags)
+    error = verdict.error(force)
+    if error:
+        raise RestoreError(error)
+    for text in verdict.warnings(force):
+        log("warning: " + text)
     saved = flags_mod.load(old)
-    if saved is None and not raw_flags:
-        raise RestoreError(
-            "%s has no saved flags. Build it with `nap build %s`, or give the flags after `--`."
-            % (old, old)
-        )
-    # The donor has the hashing flag (we check it below), so NEW must have it too.
+    # The donor has the hashing flag (`donor.check` looks for it), so NEW must have it too.
     settings = flags_mod.decide(saved, raw_flags, build_tests, hashing=use_hashing)
-    if old == new:
-        raise RestoreError("OLD and NEW are the same folder")
-    problem = relocate.root_problem(old, new)
-    if problem:
-        raise RestoreError(problem)
-    if not os.path.isdir(os.path.join(old, ".build")):
-        raise RestoreError("%s/.build does not exist" % old)
-    if not os.path.isdir(new):
-        raise RestoreError("%s is not a folder" % new)
-    if os.path.exists(os.path.join(new, ".build")):
-        raise RestoreError("%s/.build exists already" % new)
-    problems = check_old_build(old, settings.configuration, use_hashing)
-    if problems and not force:
-        raise RestoreError("\n".join(problems) + "\nUse --force to go on.")
-    for p in problems:
-        log("warning: " + p)
-    if os.stat(old).st_dev != os.stat(new).st_dev:
-        log("warning: the two folders are on different volumes. The clone will use disk space.")
 
     clone = os.path.join(new, ".build")
     try:
         log("1. clone .build")
         _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
-        # A symlink can appear after our first check. `relocate` refuses it too, but with a ValueError.
+        # A symlink can appear after `donor.check`. `relocate` refuses it too, but with a ValueError.
         problem = relocate.build_problem(clone, "NEW")
         if problem:
             raise RestoreError(problem)
