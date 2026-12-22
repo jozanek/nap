@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import flags, restore, status, swift
+from nap import flags, swift
 
 from .util import write
 
@@ -172,66 +172,6 @@ class BuildUsesTheRule(unittest.TestCase):
             swift.test(root, ["--filter", "A"], hashing=True)
         self.assertEqual(run.call_args.args[0],
                          ["swift", "test", "--package-path", root, "-Xswiftc", "-DX"] + flags.HASHING + ["--filter", "A"])
-
-
-class RestoreWithoutFlags(unittest.TestCase):
-    def test_old_without_saved_flags_is_an_error_that_says_so(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
-        os.makedirs(os.path.join(old, ".build"))
-        os.makedirs(new)
-        with self.assertRaises(restore.RestoreError) as cm:
-            restore.restore(old, new, hashing=False)
-        self.assertIn("no saved flags", str(cm.exception))
-
-
-class Status(unittest.TestCase):
-    def test_status_does_not_promise_a_saving_from_the_file_count(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
-        os.makedirs(old)
-        os.makedirs(new)
-        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
-            text = "\n".join(status.status(old, new))
-        self.assertNotIn("expect a big saving", text)
-        self.assertIn("no saved flags", text)
-
-    def test_a_symlinked_build_folder_is_a_problem(self):
-        # `restore` refuses a symlink as OLD/.build or NEW/.build. `status` must say so too, in the same words
-        # (the advice differs: OLD needs a real folder, and NEW needs no `.build`).
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
-        os.makedirs(os.path.join(base, "elsewhere"))
-        os.makedirs(old)
-        os.makedirs(new)
-        os.symlink(os.path.join(base, "elsewhere"), os.path.join(old, ".build"))
-        os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
-        with mock.patch.object(swift, "supports_hashing", return_value=False):
-            lines = status.status(old, new)
-        problems = [line for line in lines if "symlink" in line]
-        self.assertEqual(len(problems), 2, lines)
-        self.assertEqual(problems[0], "PROBLEM: %s/.build is a symlink. Use a real folder." % old)
-        self.assertTrue(problems[1].startswith("PROBLEM: %s/.build is a symlink. Remove it." % new), problems[1])
-
-    def test_a_symlink_is_reported_once_when_old_and_new_are_the_same_folder(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        folder = os.path.join(base, "wt-a")
-        os.makedirs(folder)
-        os.symlink(os.path.join(base, "nowhere"), os.path.join(folder, ".build"))
-        with mock.patch.object(swift, "supports_hashing", return_value=False):
-            lines = status.status(folder, folder)
-        self.assertEqual(len([line for line in lines if "symlink" in line]), 1, lines)
-
-    def test_a_release_donor_is_a_problem_and_the_message_is_true(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
-        os.makedirs(new)
-        flags.save(old, flags.Settings(True, ["-c", "release"]))
-        write(os.path.join(old, ".build", "release.yaml"), "commands:\n", "w")
-        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
-            text = "\n".join(status.status(old, new))
-        self.assertIn("PROBLEM: OLD has no Swift module that compiles file by file", text)
-        self.assertNotIn("does not exist", text)
 
 
 if __name__ == "__main__":

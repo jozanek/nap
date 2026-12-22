@@ -13,7 +13,7 @@ import os
 import re
 import subprocess
 
-from . import flags as flags_mod, relocate, restore as restore_mod, swift
+from . import donor as donor_mod, restore as restore_mod, swift
 
 MIN_NAME = 8
 
@@ -133,26 +133,17 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
     _check_branch(donor, branch)
     start = _commit(donor, base) if base else git(donor, "rev-parse", "HEAD")
-    # --force does not skip this: `restore` refuses a symlink too, but only after we changed git.
-    problem = relocate.build_problem(os.path.join(donor, ".build"), "OLD")
-    if problem:
-        raise WorktreeError(problem)
-    saved = flags_mod.load(donor)
-    if saved is None:
-        raise WorktreeError(
-            "%s has no saved flags. Build it with `nap build %s` first." % (donor, donor)
-        )
-    problems = restore_mod.check_old_build(donor, saved.configuration)
-    if problems and not force:
-        raise WorktreeError("\n".join(problems) + "\nUse --force to go on.")
     # The name is ASCII, so its length in characters is its length in bytes.
     name = fit_name(branch, len(os.fsencode(donor)) - len(os.fsencode(parent)) - 1)
     path = os.path.join(parent, name)
     if os.path.exists(path):
         raise WorktreeError("%s exists already" % path)
-    problem = relocate.root_problem(donor, path)
-    if problem:
-        raise WorktreeError(problem)
+    # The folder does not exist yet. `restore` checks it again when git has made it: the branch can hold
+    # a `.build` symlink. It also shows the warnings, so we do not show them here.
+    hashing = swift.supports_hashing()
+    error = donor_mod.check(donor, path, hashing=hashing, new_exists=False).error(force)
+    if error:
+        raise WorktreeError(error)
     exists = subprocess.run(
         ["git", "-C", donor, "show-ref", "--verify", "--quiet", "refs/heads/" + branch]
     ).returncode == 0
@@ -163,7 +154,7 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
         log("new branch %s at %s in %s" % (branch, start[:10], path))
         git(donor, "worktree", "add", "-b", branch, "--", path, start)
     try:
-        restore_mod.restore(donor, path, force=force, log=log)
+        restore_mod.restore(donor, path, force=force, log=log, hashing=hashing)
     except BaseException:
         _undo(donor, path, branch, new_branch=not exists, log=log)
         raise

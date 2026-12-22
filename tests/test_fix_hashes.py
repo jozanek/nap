@@ -204,90 +204,6 @@ class FixHashes(unittest.TestCase):
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "no build record")])
 
 
-class Checks(unittest.TestCase):
-    def test_different_length_is_refused(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, _ = make_root(base, "wt-a")
-        new = os.path.join(base, "wt-bb")
-        os.makedirs(new)
-        with self.assertRaises(restore.RestoreError):
-            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
-
-    def test_same_characters_but_different_bytes_is_refused_before_anything_is_copied(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, _ = make_root(base, "wt-é")  # 4 characters, 5 bytes
-        new = os.path.join(base, "wt-b")  # 4 characters, 4 bytes
-        os.makedirs(new)
-        with self.assertRaisesRegex(restore.RestoreError, r"differ in length \(\d+ and \d+ bytes\)"):
-            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
-        self.assertFalse(os.path.exists(os.path.join(new, ".build")))
-
-    def test_a_symlinked_build_folder_in_old_is_refused(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, _ = make_root(base, "wt-a")
-        elsewhere = os.path.join(base, "elsewhere")
-        os.rename(os.path.join(old, ".build"), elsewhere)
-        os.symlink(elsewhere, os.path.join(old, ".build"))
-        new = os.path.join(base, "wt-b")
-        os.makedirs(new)
-        with self.assertRaisesRegex(restore.RestoreError, "symlink"):
-            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
-        self.assertFalse(os.path.lexists(os.path.join(new, ".build")))
-
-    def test_a_symlink_in_old_is_refused_before_the_saved_flags_are_read(self):
-        # Without flags, `restore` reads OLD/.build/nap.json. Behind the link, that file is not there.
-        # The error must name the link. "No saved flags" would send the user to a full build first.
-        for target_exists in (True, False):
-            with self.subTest(target_exists=target_exists):
-                base = os.path.realpath(tempfile.mkdtemp())
-                old, _ = make_root(base, "wt-a")
-                elsewhere = os.path.join(base, "elsewhere")
-                os.rename(os.path.join(old, ".build"), elsewhere)
-                if not target_exists:
-                    shutil.rmtree(elsewhere)
-                os.symlink(elsewhere, os.path.join(old, ".build"))
-                new = os.path.join(base, "wt-b")
-                os.makedirs(new)
-                with self.assertRaisesRegex(restore.RestoreError, "symlink"):
-                    restore.restore(old, new, hashing=False)
-
-    def test_a_symlinked_build_folder_in_new_is_refused(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, _ = make_root(base, "wt-a")
-        new = os.path.join(base, "wt-b")
-        os.makedirs(new)
-        os.symlink(os.path.join(base, "nowhere"), os.path.join(new, ".build"))  # a link to nothing
-        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove it"):  # not "Use a real folder"
-            restore.restore(old, new, ["-Xswiftc", "-DX"], hashing=False)
-        self.assertFalse(os.path.exists(os.path.join(base, "nowhere")))
-
-    def test_old_build_without_the_hashing_flag_is_a_problem(self):
-        base = os.path.realpath(tempfile.mkdtemp())
-        old, _ = make_root(base, "wt-a")
-        path = os.path.join(old, ".build", "debug.yaml")
-        write(path, read(path, "r").replace("-enable-incremental-file-hashing", "-Onone"), "w")
-        self.assertTrue(restore.check_old_build(old, hashing=True))
-        # A toolchain without file hashing does not need the flag.
-        self.assertEqual(restore.check_old_build(old, hashing=False), [])
-
-    def test_a_folder_without_a_manifest_is_a_problem(self):
-        old = tempfile.mkdtemp()
-        problems = restore.check_old_build(old, hashing=False)
-        self.assertEqual(len(problems), 1)
-        self.assertIn("debug.yaml does not exist", problems[0])
-
-    def test_a_file_in_place_of_old_is_a_problem(self):
-        old = os.path.join(tempfile.mkdtemp(), "a-file")
-        write(old, "x", "w")
-        self.assertIn("does not exist", restore.check_old_build(old, hashing=False)[0])
-
-    def test_a_manifest_without_swift_compile_commands_is_a_problem(self):
-        old = tempfile.mkdtemp()
-        os.makedirs(os.path.join(old, ".build"))
-        write(os.path.join(old, ".build", "debug.yaml"), "commands:\n", "w")
-        self.assertEqual(restore.check_old_build(old, hashing=False), [manifest.nothing_to_restore("OLD")])
-
-
 class WithRoots(unittest.TestCase):
     """OLD with a made-up build, and an empty NEW. `cp` runs; the plan step (`swift`) never runs."""
 
@@ -483,30 +399,12 @@ class RestoreUsesTheRule(WithRoots):
         self.assertNotIn("--build-tests", self.plan(build_tests=False))
 
 
-class ReleaseDonor(WithRoots):
-    """A restore saves nothing in a release build, so nap refuses the donor and says why."""
-
-    def setUp(self):
-        super().setUp()
-        build = os.path.join(self.old, ".build")
-        # SwiftPM writes this into a release manifest. `test_integration.py` checks it with a real build.
-        text = read(os.path.join(build, "debug.yaml"), "r").replace('"-incremental"', '"-whole-module-optimization"')
-        write(os.path.join(build, "release.yaml"), text, "w")  # `debug.yaml` stays: an old debug build
-        flags.save(self.old, flags.Settings(True, ["-c", "release"]))
-
-    def test_a_release_donor_is_refused_with_a_true_message(self):
-        with self.assertRaises(restore.RestoreError) as cm:
-            self.restore(raw_flags=None)
-        self.assertIn("OLD has no Swift module", str(cm.exception))
-        self.assertNotIn("does not exist", str(cm.exception))
-        self.assertEqual(self.commands, [])
-
-    def test_the_flags_after_the_dashes_count_too(self):
-        os.remove(flags.path(self.old))
-        with self.assertRaisesRegex(restore.RestoreError, "OLD has no Swift module"):
-            self.restore(raw_flags=["--configuration", "release"])
+class ForcedRestore(WithRoots):
+    """`test_donor.py` tests what --force skips."""
 
     def test_force_goes_on_with_a_warning(self):
+        flags.save(self.old, flags.Settings(True, ["-c", "release"]))
+        write(manifest.manifest_path(self.old, "release"), "commands:\n", "w")
         lines = []
         with self.assertRaisesRegex(restore.RestoreError, "copying"):
             self.restore(fail="cp", raw_flags=None, force=True, log=lines.append)
