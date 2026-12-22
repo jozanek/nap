@@ -15,7 +15,7 @@ import unittest
 
 from .util import git, read
 
-from nap import doctor, flags, relocate, restore, swift, trim
+from nap import doctor, flags, manifest, relocate, restore, swift, trim
 
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
 # nap needs a swift-driver that knows -enable-incremental-file-hashing (Swift 6.3, Xcode 26).
@@ -281,6 +281,21 @@ class AnyToolchain(unittest.TestCase):
         result = doctor.doctor(root)
         self.assertTrue(result)
         self.assertEqual({status for _, status in result}, {"match"}, result)
+
+    def test_a_release_build_has_no_incremental_compile_command(self):
+        # This is why nap refuses a release donor. If it fails, a restore can save something there now.
+        base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, base, True)
+        a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
+        write_package(a)
+        write_package(b)
+        r = swift.build(a, ["-c", "release"], build_tests=False, capture=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        path = manifest.manifest_path(a, "release")
+        self.assertIn("-whole-module-optimization", read(path, "r"))
+        self.assertEqual(list(manifest.compile_commands(path)), [])
+        with self.assertRaisesRegex(restore.RestoreError, "OLD is a release build"):
+            restore.restore(a, b, log=quiet)
 
     def test_restore_without_file_hashing_skips_unchanged_files_and_builds_changed_ones(self):
         # The way for toolchains before Swift 6.3: copy the file times of unchanged files.

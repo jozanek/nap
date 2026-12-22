@@ -37,10 +37,7 @@ def test_command(root, args, extra=()):
 
 
 def build(root, raw_flags=None, build_tests=None, capture=False, extra=(), hashing=None):
-    """Build ROOT. Flags given by the caller are saved; otherwise the saved flags are used.
-
-    `build_tests`: build the test targets. None uses the saved choice; with no
-    saved flags, or with flags given by the caller, None means True.
+    """Build ROOT. `flags.decide` joins the given flags and `build_tests` with the saved settings.
 
     The flags are saved after a build that worked. If the build fails, swift may
     not know a flag, and a saved bad flag would break every later build, test
@@ -53,22 +50,11 @@ def build(root, raw_flags=None, build_tests=None, capture=False, extra=(), hashi
     Returns the finished process.
     """
     use_hashing = supports_hashing() if hashing is None else hashing
-    saved_tests = True
-    if raw_flags:
-        args = flags_mod.split_flags(raw_flags)
-        if use_hashing:
-            args = flags_mod.ensure_hashing(args)
-    else:
-        saved = flags_mod.load(root)
-        if saved:
-            saved_tests, args = saved
-        else:
-            args = flags_mod.ensure_hashing([]) if use_hashing else []
-    if build_tests is None:
-        build_tests = saved_tests
-    result = subprocess.run(build_command(root, list(args) + list(extra), build_tests), capture_output=capture, text=True)
+    settings = flags_mod.decide(flags_mod.load(root), raw_flags, build_tests, use_hashing)
+    command = build_command(root, settings.flags + list(extra), settings.build_tests)
+    result = subprocess.run(command, capture_output=capture, text=True)
     if result.returncode == 0:
-        flags_mod.save(root, build_tests, args)
+        flags_mod.save(root, settings)
     return result
 
 
@@ -77,5 +63,4 @@ def test(root, extra=(), capture=False):
     saved = flags_mod.load(root)
     if not saved:
         raise NoFlagsError("%s has no saved flags. Run `nap build %s` first." % (root, root))
-    _, args = saved
-    return subprocess.run(test_command(root, args, extra), capture_output=capture, text=True)
+    return subprocess.run(test_command(root, saved.flags, extra), capture_output=capture, text=True)

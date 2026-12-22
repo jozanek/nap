@@ -1,7 +1,7 @@
 import argparse
 import sys
 
-from . import __version__, doctor as doctor_mod, manifest, options, restore as restore_mod, swift
+from . import __version__, doctor as doctor_mod, flags as flags_mod, manifest, options, restore as restore_mod, swift
 from . import status as status_mod, trim as trim_mod, worktree
 
 
@@ -42,7 +42,7 @@ def cmd_test(args):
 def cmd_restore(args):
     result = restore_mod.restore(args.old, args.new, args.flags or None,
                                  build_tests=_build_tests(args), force=args.force,
-                                 configuration=args.configuration, log=_log)
+                                 log=_log)
     bad = [m for m, s in result if s not in ("patched", "already right")]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
@@ -65,22 +65,23 @@ def cmd_new(args):
     return 0
 
 
-def _no_build(args, error):
-    if args.configuration == "release":
-        # `nap build` saves the flags that it gets, so `-c release` would replace the saved flags.
-        advice = ("Make a release build of %s first. `nap build %s -- -c release` makes one, "
-                  "but it also replaces the saved flags of %s." % (args.root, args.root, args.root))
+def _no_build(root, configuration, error):
+    if configuration == flags_mod.saved_configuration(root):
+        advice = "Build %s first with `nap build %s`." % (root, root)
     else:
-        advice = "Build %s first with `nap build %s`." % (args.root, args.root)
+        # `nap build` saves the flags that it gets, so `-c` would replace the saved flags.
+        advice = ("Make a %s build of %s first. `nap build %s -- -c %s` makes one, "
+                  "but it also replaces the saved flags of %s." % (configuration, root, root, configuration, root))
     print("error: %s does not exist. %s" % (error.path, advice), file=sys.stderr)
     return 2
 
 
 def cmd_trim(args):
+    configuration = args.configuration or flags_mod.saved_configuration(args.root)
     try:
-        removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=args.configuration)
+        removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=configuration)
     except manifest.NoManifest as e:
-        return _no_build(args, e)
+        return _no_build(args.root, configuration, e)
     total = sum(size for _, size in removed)
     for path, size in removed:
         print("%s %8.1f MiB  %s" % ("would delete" if args.dry_run else "deleted", size / 2**20, path))
@@ -89,16 +90,16 @@ def cmd_trim(args):
 
 
 def cmd_status(args):
-    for line in status_mod.status(args.old, args.new, args.configuration):
+    for line in status_mod.status(args.old, args.new):
         print(line)
     return 0
 
 
 def cmd_doctor(args):
     try:
-        result = doctor_mod.doctor(args.root, configuration=args.configuration)
+        result = doctor_mod.doctor(args.root)
     except manifest.NoManifest as e:
-        return _no_build(args, e)
+        return _no_build(args.root, flags_mod.saved_configuration(args.root), e)
     for module, state in result:
         print("%-28s %s" % (module, state))
     ok = all(s == "match" for _, s in result) and bool(result)
@@ -116,9 +117,6 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="nap", description="Reuse a SwiftPM build folder in another git worktree.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
-
-    def common(sp):
-        sp.add_argument("--configuration", default="debug", choices=["debug", "release"])
 
     sp = sub.add_parser(
         "build",
@@ -146,7 +144,6 @@ def main(argv=None):
     sp.add_argument("new", help="worktree without a .build folder; its path must have the same length in bytes")
     sp.add_argument("--force", action="store_true", help="go on although OLD has problems")
     sp.add_argument("--no-tests", action="store_true", help="the old build did not build the test targets")
-    common(sp)
     sp.set_defaults(func=cmd_restore, takes_flags=True)
 
     sp = sub.add_parser("refresh", help="move the donor to the latest main and build it")
@@ -166,18 +163,17 @@ def main(argv=None):
     sp = sub.add_parser("trim", help="delete the linked binaries (the next build links them again)")
     sp.add_argument("root")
     sp.add_argument("--dry-run", action="store_true")
-    common(sp)
+    sp.add_argument("--configuration", choices=["debug", "release"],
+                    help="the build to trim (default: the configuration in the saved flags, or debug)")
     sp.set_defaults(func=cmd_trim)
 
     sp = sub.add_parser("status", help="tell how good OLD is as a donor for NEW")
     sp.add_argument("old")
     sp.add_argument("new")
-    common(sp)
     sp.set_defaults(func=cmd_status)
 
     sp = sub.add_parser("doctor", help="check that the arguments hash matches your swift-driver")
     sp.add_argument("root", help="a worktree with a finished build")
-    common(sp)
     sp.set_defaults(func=cmd_doctor)
 
     sp = sub.add_parser("gen-options", help="make the options table from swift-driver's Options.swift")
@@ -192,7 +188,7 @@ def main(argv=None):
     args.flags = args_for_swift
     try:
         return args.func(args)
-    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, OSError) as e:
+    except (restore_mod.RestoreError, worktree.WorktreeError, doctor_mod.DoctorError, swift.NoFlagsError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except manifest.NoManifest as e:

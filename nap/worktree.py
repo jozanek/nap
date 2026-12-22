@@ -137,11 +137,12 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     problem = relocate.build_problem(os.path.join(donor, ".build"), "OLD")
     if problem:
         raise WorktreeError(problem)
-    if flags_mod.load(donor) is None:
+    saved = flags_mod.load(donor)
+    if saved is None:
         raise WorktreeError(
             "%s has no saved flags. Build it with `nap build %s` first." % (donor, donor)
         )
-    problems = restore_mod.check_old_build(donor)
+    problems = restore_mod.check_old_build(donor, saved.configuration)
     if problems and not force:
         raise WorktreeError("\n".join(problems) + "\nUse --force to go on.")
     # The name is ASCII, so its length in characters is its length in bytes.

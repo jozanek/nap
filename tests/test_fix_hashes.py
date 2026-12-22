@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import argshash, cli, flags, restore, swift
+from nap import argshash, cli, flags, manifest, restore, swift
 from nap.options import Table
 
 from .util import copy, read, warnings_in, write
@@ -275,8 +275,6 @@ class Checks(unittest.TestCase):
         problems = restore.check_old_build(old, hashing=False)
         self.assertEqual(len(problems), 1)
         self.assertIn("debug.yaml does not exist", problems[0])
-        problems = restore.check_old_build(old, configuration="release", hashing=False)
-        self.assertIn("release.yaml does not exist", problems[0])
 
     def test_a_file_in_place_of_old_is_a_problem(self):
         old = os.path.join(tempfile.mkdtemp(), "a-file")
@@ -464,24 +462,47 @@ class RestoreErrors(WithRoots):
         self.assertRegex(err.getvalue(), r"^error: planning the build .* failed \(exit code 1\)\n$")
 
 
-class RestoreNoTests(WithRoots):
-    """An explicit `--no-tests` wins over the choice saved in OLD (#12). Without it, the saved choice is used."""
-
-    def plan(self, saved_tests, build_tests=None):
-        """The plan command of a restore from OLD with saved flags."""
-        flags.save(self.old, saved_tests, ["-Xswiftc", "-DX"])
-        with self.assertRaises(restore.RestoreError):
-            self.restore(raw_flags=None, build_tests=build_tests)
-        return self.commands[-1]
+class RestoreUsesTheRule(WithRoots):
+    """`restore` plans with the settings from `flags.decide`. `Decide` in `test_flags.py` tests the rule itself."""
 
     def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
-        self.assertNotIn("--build-tests", self.plan(saved_tests=True, build_tests=False))
+        flags.save(self.old, flags.Settings(True, ["-Xswiftc", "-DX"]))
+        # Without the clone and the relocation, the plan step runs on every system.
+        with mock.patch.object(restore, "_run") as run, mock.patch.object(restore.relocate, "relocate") as relocate:
+            relocate.return_value = {"patched": 0, "files": 0}
+            with self.assertRaises(manifest.NoManifest):  # nothing wrote a manifest in NEW
+                restore.restore(self.old, self.new, build_tests=False, hashing=False, log=lambda *_: None)
+        self.assertEqual(run.call_args_list[-1].args[0],
+                         ["swift", "build", "--package-path", self.new, "--print-manifest-job-graph", "-Xswiftc", "-DX"])
 
-    def test_without_the_option_the_saved_choice_is_used(self):
-        self.assertIn("--build-tests", self.plan(saved_tests=True))
 
-    def test_a_saved_no_tests_is_kept(self):
-        self.assertNotIn("--build-tests", self.plan(saved_tests=False))
+class ReleaseDonor(WithRoots):
+    """A restore saves nothing in a release build, so nap refuses the donor and says why."""
+
+    def setUp(self):
+        super().setUp()
+        build = os.path.join(self.old, ".build")
+        os.rename(os.path.join(build, "debug.yaml"), os.path.join(build, "release.yaml"))
+        flags.save(self.old, flags.Settings(True, ["-c", "release"]))
+
+    def test_a_release_donor_is_refused_with_a_true_message(self):
+        with self.assertRaises(restore.RestoreError) as cm:
+            self.restore(raw_flags=None)
+        self.assertIn("OLD is a release build", str(cm.exception))
+        self.assertNotIn("does not exist", str(cm.exception))
+        self.assertEqual(self.commands, [])
+
+    def test_the_flags_after_the_dashes_count_too(self):
+        os.remove(flags.path(self.old))
+        with self.assertRaisesRegex(restore.RestoreError, "OLD is a release build"):
+            self.restore(raw_flags=["--configuration", "release"])
+
+    def test_force_goes_on_with_a_warning(self):
+        lines = []
+        with self.assertRaisesRegex(restore.RestoreError, "copying"):
+            self.restore(fail="cp", raw_flags=None, force=True, log=lines.append)
+        self.assertEqual(len(warnings_in(lines)), 1, lines)
+        self.assertIn("OLD is a release build", lines[0])
 
 
 if __name__ == "__main__":

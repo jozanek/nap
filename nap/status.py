@@ -11,9 +11,10 @@ def _git(folder, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def status(old, new, configuration="debug"):
+def status(old, new):
     """Return a list of lines about OLD as a donor for NEW."""
     old, new = os.path.realpath(old), os.path.realpath(new)
+    configuration = flags_mod.saved_configuration(old)
     lines = []
     problem = relocate.root_problem(old, new)
     if problem:

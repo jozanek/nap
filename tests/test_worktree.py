@@ -7,7 +7,7 @@ from unittest import mock
 
 from nap import flags, restore, swift, worktree
 
-from .util import git, warnings_in
+from .util import git, warnings_in, write
 
 
 class FitName(unittest.TestCase):
@@ -58,7 +58,7 @@ class WithDonor(unittest.TestCase):
         git(self.donor, "commit", "-q", "--allow-empty", "-m", "first")
         git(self.donor, "remote", "add", "origin", self.origin)
         git(self.donor, "push", "-q", "origin", "main")
-        flags.save(self.donor, True, [])
+        flags.save(self.donor, flags.Settings(True, []))
 
     def worktrees(self):
         return git(self.donor, "worktree", "list").splitlines()
@@ -234,6 +234,17 @@ class NewWorktreePreflight(WithDonor):
         os.symlink(os.path.join(self.base, "nowhere"), build)
         self.refuse_new()
 
+    def test_a_release_donor_is_refused_with_a_true_message(self):
+        # The build exists. `new` looked for `debug.yaml` and said "Build OLD first".
+        flags.save(self.donor, flags.Settings(True, ["-c", "release"]))
+        write(os.path.join(self.donor, ".build", "release.yaml"), "commands:\n", "w")
+        with self.assertRaises(worktree.WorktreeError) as cm:
+            worktree.new_worktree(self.donor, "feature/login", log=lambda *_: None)
+        self.assertIn("OLD is a release build", str(cm.exception))
+        self.assertNotIn("does not exist", str(cm.exception))
+        self.assertEqual(len(self.worktrees()), 1)
+        self.assertEqual(self.branches(), ["main"])
+
 
 class NewWorktreePath(unittest.TestCase):
     """`new_worktree` with a real git repository, and without Swift."""
@@ -244,7 +255,7 @@ class NewWorktreePath(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", donor], check=True)
         user = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
         subprocess.run(["git", "-C", donor] + user + ["commit", "-q", "--allow-empty", "-m", "first"], check=True)
-        flags.save(donor, True, [])
+        flags.save(donor, flags.Settings(True, []))
         return donor
 
     def new_worktree(self, donor, branch, parent=None):
