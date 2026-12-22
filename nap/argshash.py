@@ -147,19 +147,6 @@ def compute_hash(table, args, driver_path=None):
     return hashlib.sha256(hash_input(table, args, driver_path).encode("utf-8")).hexdigest()
 
 
-def package_name(args):
-    """The value of `-package-name` in a command line, or None.
-
-    SwiftPM makes this name from the folder name. The rule has many cases
-    (lowercase, odd characters, a leading digit), so we never compute it.
-    We read it from the manifest of the folder.
-    """
-    for i, a in enumerate(args[:-1]):
-        if a == "-package-name":
-            return args[i + 1]
-    return None
-
-
 def move_args(args, from_root, to_root, package=None):
     """Rewrite a command line as if it ran in another root folder.
 

@@ -1,8 +1,8 @@
 import argparse
 import sys
 
-from . import __version__, doctor as doctor_mod, flags as flags_mod, manifest, options, restore as restore_mod, swift
-from . import status as status_mod, trim as trim_mod, worktree
+from . import __version__, compiled, doctor as doctor_mod, flags as flags_mod, manifest, options
+from . import restore as restore_mod, status as status_mod, swift, trim as trim_mod, worktree
 
 
 def _split_at_dashes(argv):
@@ -43,7 +43,7 @@ def cmd_restore(args):
     result = restore_mod.restore(args.old, args.new, args.flags or None,
                                  build_tests=_build_tests(args), force=args.force,
                                  log=_log)
-    bad = [m for m, s in result if s not in ("patched", "already right")]
+    bad = [m for m, s in result if s not in (compiled.PATCHED, compiled.ALREADY_RIGHT)]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
         print("      This is right for a dependency that has a new identity (for example, from another folder).")
@@ -105,7 +105,7 @@ def cmd_doctor(args):
         return 2
     for module, state in result:
         print("%-28s %s" % (module, state))
-    ok = all(s == "match" for _, s in result)
+    ok = all(s == doctor_mod.MATCH for _, s in result)
     print("All modules match." if ok else "Some modules do not match: `restore` will not speed up those modules.")
     return 0 if ok else 1
 

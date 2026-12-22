@@ -6,28 +6,22 @@ tool understands your toolchain. If not, `restore` would leave the build
 records alone (safe, but no speed-up). The usual cause is a swift-driver that
 is newer than the options table (see `nap gen-options`).
 """
-import os
-
-from . import argshash, flags as flags_mod, manifest
+from . import compiled, flags as flags_mod
 from .options import Table
+
+# The status of a module, next to NO_RECORD and UNKNOWN_OPTION of `compiled`.
+MATCH = "match"
+NO_MATCH = "no match"
 
 
 def doctor(root, table=None):
-    """Return a list of (module, status). Status is "match", "no match", "no build record" or "unknown option"."""
+    """Return a list of (module, status).
+
+    Status is MATCH, NO_MATCH, `compiled.NO_RECORD` or `compiled.UNKNOWN_OPTION`.
+    """
     table = table or Table()
-    out = []
-    for argv in manifest.compile_commands(manifest.manifest_path(root, flags_mod.saved_configuration(root))):
-        swiftc, args = argv[0], argv[1:]
-        module = manifest.module_name(args)
-        priors = manifest.priors_path(args)
-        if priors is None or not os.path.exists(priors):
-            out.append((module, "no build record"))
-            continue
-        try:
-            h = argshash.compute_hash(table, args, argshash.swift_driver_path(swiftc))
-        except argshash.ParseError:
-            out.append((module, "unknown option"))
-            continue
-        with open(priors, "rb") as f:
-            out.append((module, "match" if f.read().count(h.encode()) == 1 else "no match"))
-    return out
+
+    def compare(module):
+        return MATCH if module.record_has(module.hash(table)) else NO_MATCH
+
+    return compiled.compare_each(compiled.load(root, flags_mod.saved_configuration(root)), compare)

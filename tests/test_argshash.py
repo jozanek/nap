@@ -106,16 +106,5 @@ class MoveArgs(unittest.TestCase):
         self.assertNotEqual(argshash.compute_hash(TABLE, moved), argshash.compute_hash(TABLE, original))
 
 
-class PackageName(unittest.TestCase):
-    def test_the_value_comes_from_the_command_line(self):
-        self.assertEqual(argshash.package_name(["-module-name", "M", "-package-name", "wt_b", "-c"]), "wt_b")
-
-    def test_no_option_gives_none(self):
-        self.assertIsNone(argshash.package_name(["-module-name", "M", "-c"]))
-
-    def test_an_option_without_a_value_gives_none(self):
-        self.assertIsNone(argshash.package_name(["-c", "-package-name"]))
-
-
 if __name__ == "__main__":
     unittest.main()

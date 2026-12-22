@@ -8,7 +8,7 @@ Steps:
    of every unchanged source file from OLD to NEW (`filetimes.sync`).
 4. Let SwiftPM plan the build in NEW (it compiles nothing). This writes the
    manifest with the real command lines of NEW.
-5. Fix the arguments hash in every module's build record (`fix_hashes`).
+5. Fix the arguments hash in every module's build record (`fix_hashes` in `compiled.py`).
 
 Then a normal `swift build` with the same flags compiles only what changed.
 """
@@ -17,8 +17,8 @@ import shutil
 import subprocess
 import tempfile
 
-from . import argshash, donor, filetimes, flags as flags_mod, manifest, relocate, swift
-from .options import Table
+from . import donor, filetimes, flags as flags_mod, relocate, swift
+from .compiled import PATCHED, fix_hashes
 
 
 class RestoreError(Exception):
@@ -80,76 +80,6 @@ def _clone(old, new, settings, log):
         _remove(private, log)
 
 
-def _package_names(root, configuration):
-    """The `-package-name` of each module in the manifest of ROOT. Empty if ROOT has no manifest."""
-    try:
-        commands = list(manifest.compile_commands(manifest.manifest_path(root, configuration)))
-    except manifest.NoManifest:
-        return {}
-    return {manifest.module_name(argv[1:]): argshash.package_name(argv[1:]) for argv in commands}
-
-
-def _root_package_names(root, configuration):
-    """The `-package-name` of the root package in the manifest of ROOT, as a set. Empty if we cannot tell."""
-    commands = manifest.root_compile_commands(manifest.manifest_path(root, configuration))
-    return {argshash.package_name(argv[1:]) for argv in commands} - {None}
-
-
-def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
-    """Put the right arguments hash into the build records of NEW.
-
-    For each Swift module, the hash of NEW's command line is the one we want.
-    We write it only if the same command line, moved back to OLD, has the hash
-    that OLD's build record holds. Then NEW's command line is OLD's command
-    line in a new folder, and OLD's build record is valid for NEW.
-    Otherwise the command line changed, and we leave the record alone. The
-    compiler then builds that module again. This is slow but correct.
-
-    Moving back needs OLD's `-package-name`. We read it from OLD's manifest.
-    We move it only in the modules that have the name of the root package (the
-    runner of the tests is one of them). A dependency can get a new name and
-    keep its source paths (a git dependency in edit mode, and a path dependency
-    in NEW). Moving its name back would hide the change.
-
-    Returns a list of (module, status). Status is one of "patched",
-    "already right", "command line changed", "no build record", "unknown option".
-    """
-    table = table or Table()
-    old_packages = _package_names(old, configuration)
-    root_names = _root_package_names(new, configuration)
-    result = []
-    for argv in manifest.compile_commands(manifest.manifest_path(new, configuration)):
-        swiftc, args = argv[0], argv[1:]
-        module = manifest.module_name(args)
-        priors = manifest.priors_path(args)
-        if priors is None or not os.path.exists(priors):
-            result.append((module, "no build record"))
-            continue
-        driver = argshash.swift_driver_path(swiftc)
-        try:
-            mine = argshash.compute_hash(table, args, driver)
-            package = old_packages.get(module) if argshash.package_name(args) in root_names else None
-            moved = argshash.move_args(args, new, old, package)
-            theirs = argshash.compute_hash(table, moved, driver)
-        except argshash.ParseError:
-            result.append((module, "unknown option"))
-            continue
-        with open(priors, "rb") as f:
-            data = f.read()
-        if data.count(mine.encode()) == 1:
-            result.append((module, "already right"))
-        elif data.count(theirs.encode()) != 1:
-            result.append((module, "command line changed"))
-        else:
-            if not dry_run:
-                st = os.stat(priors)
-                with open(priors, "wb") as f:
-                    f.write(data.replace(theirs.encode(), mine.encode()))
-                os.utime(priors, ns=(st.st_atime_ns, st.st_mtime_ns))
-            result.append((module, "patched"))
-    return result
-
-
 def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, hashing=None):
     """Restore NEW/.build from OLD/.build.
 
@@ -200,7 +130,7 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
         log("   %-28s %s" % (module, status))
     # If the donor has no saved flags and every module matched, the flags that
     # we got are proven to be the flags of the donor build. Save them there too.
-    if saved is None and result and all(s == "patched" for _, s in result):
+    if saved is None and result and all(s == PATCHED for _, s in result):
         flags_mod.save(old, settings)
         log("   the flags are right: saved them in %s too" % old)
     return result

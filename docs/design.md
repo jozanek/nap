@@ -141,10 +141,15 @@ driver works, with or without this tool.)
 
 One more difference between versions: the build record is named after the
 `swift-dependencies` entry of the output file map. Swift 6.3 calls it
-`primary.priors`, and Swift 6.1 calls it `master.priors`. `manifest.priors_path`
-reads the name from the map.
+`primary.priors`, and Swift 6.1 calls it `master.priors`.
+`CompiledModule.record` in `compiled.py` reads the name from the map.
 
 ## The check that makes it safe
+
+The check is in `nap/compiled.py`, in `fix_hashes`. The same file has the class
+`CompiledModule`: the name, the package name, the build record and the arguments
+hash of one Swift module. `nap doctor` uses the same class, so the two cannot
+disagree about the hash or the record.
 
 For each module, `fix_hashes` computes two hashes:
 
