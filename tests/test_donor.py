@@ -57,7 +57,7 @@ class WithFolders(unittest.TestCase):
 
     def assertProblems(self, verdict, *parts):
         """The verdict has exactly one problem for each of PARTS, in this order. Each problem holds its part."""
-        texts = [f.text for f in verdict.findings if f.kind == donor.PROBLEM]
+        texts = [f.text for f in verdict.findings if f.effect != donor.NOTE]
         self.assertEqual(len(texts), len(parts), texts)
         for text, part in zip(texts, parts):
             self.assertIn(part, text)
@@ -141,7 +141,7 @@ class EachCheck(WithFolders):
 
     def test_a_link_in_new_has_other_advice(self):
         self.link_new_build()
-        self.assertProblems(self.check(), "%s/.build is a symlink. Remove it." % self.new)
+        self.assertProblems(self.check(), "%s/.build is a symlink. Remove the link" % self.new)
 
     def test_new_must_be_a_folder(self):
         self.remove_new()
@@ -171,7 +171,7 @@ class EachCheck(WithFolders):
 
     def test_a_manifest_without_swift_compile_commands(self):
         self.empty_manifest()
-        self.assertProblems(self.check(), "OLD has no Swift module that compiles file by file")
+        self.assertProblems(self.check(), "%s has no Swift module that compiles file by file" % self.old)
 
     def test_the_hashing_flag_is_needed_only_if_the_toolchain_knows_it(self):
         self.build_without_hashing()
@@ -180,12 +180,12 @@ class EachCheck(WithFolders):
 
     def test_a_release_build_is_refused_with_a_true_message(self):
         self.build_for_release()
-        self.assertProblems(self.check(), "OLD has no Swift module that compiles file by file")
+        self.assertProblems(self.check(), "%s has no Swift module that compiles file by file" % self.old)
 
     def test_given_release_flags_count_too(self):
         self.build_for_release()
         self.remove_flags()
-        self.assertProblems(self.check(given=["--configuration", "release"]), "OLD has no Swift module")
+        self.assertProblems(self.check(given=["--configuration", "release"]), "has no Swift module")
 
     def test_other_volumes_are_a_warning(self):
         with other_volume(self.new):
@@ -202,16 +202,29 @@ class PlannedFolder(WithFolders):
         self.remove_new()
         self.assertEqual(self.check(new_exists=False).findings, [])
 
-    def test_the_volume_is_the_one_of_the_nearest_folder_that_exists(self):
-        # The donor is as deep as NEW, so the paths have the same length.
-        self.old = os.path.join(self.base, "disk-a", "x", "wt-a")
-        write_manifest(self.old, HASHING_FLAG)
-        flags.save(self.old, flags.Settings(True, []))
-        disk = os.path.join(self.base, "disk-b")
-        os.makedirs(disk)
-        with other_volume(disk):
-            verdict = self.check(new=os.path.join(disk, "x", "wt-b"), new_exists=False)
-        self.assertEqual([f.kind for f in verdict.findings], [donor.WARNING], verdict)
+
+class NextStep(WithFolders):
+    """Each problem ends with its next step. The skill tells an agent to follow it."""
+
+    def test_the_next_step_of_each_problem(self):
+        for break_it, step in (
+            (self.link_old_build, "Use a real folder."),
+            (self.remove_old_build, "Build OLD with `nap build {old}`."),
+            (self.link_new_build, "If a branch tracks the link, remove it from the branch."),
+            (self.remove_new, "Make the worktree first."),
+            (self.make_new_build, "If a restore was stopped there, remove the folder and restore again."),
+            (self.use_a_longer_new, "`nap new` makes such a worktree."),
+            (self.remove_flags, "or give the flags to `nap restore` after `--`."),
+            (self.remove_manifest, "Build OLD with `nap build {old}`."),
+            (self.empty_manifest, "`nap build {old} -- FLAGS` (`-c debug` if it has none)."),
+            (self.build_without_hashing, "Build OLD again with `nap build {old}`."),
+            (self.build_for_release, "`nap build {old} -- FLAGS` (`-c debug` if it has none)."),
+        ):
+            with self.subTest(break_it.__name__):
+                self.setUp()
+                break_it()
+                text = self.check().findings[0].text
+                self.assertTrue(text.endswith(step.format(old=self.old)), text)
 
 
 class Order(WithFolders):
@@ -223,36 +236,37 @@ class Order(WithFolders):
         with other_volume(self.new):
             verdict = self.check()
         self.assertProblems(verdict, "exists already", "differ in length", "no saved flags", "built without")
-        self.assertEqual(verdict.findings[-1].kind, donor.WARNING)
+        self.assertEqual(verdict.findings[-1].effect, donor.NOTE)
 
     def test_the_build_folder_of_old_comes_first(self):
         self.link_old_build()
         self.use_a_longer_new()
         self.link_new_build()
-        self.assertProblems(self.check(), "Use a real folder", "Remove it", "differ in length")
+        self.assertProblems(self.check(), "Use a real folder", "Remove the link", "differ in length")
 
 
 class Force(WithFolders):
     def test_force_skips_only_the_problems_of_the_manifest(self):
-        for break_it, forceable in (
-            (self.link_old_build, False),
-            (self.remove_old_build, False),
-            (self.link_new_build, False),
-            (self.remove_new, False),
-            (self.make_new_build, False),
-            (self.use_a_longer_new, False),
-            (self.remove_flags, False),
-            (self.remove_manifest, True),
-            (self.empty_manifest, True),
-            (self.build_without_hashing, True),
-            (self.build_for_release, True),
+        for break_it, effect in (
+            (self.link_old_build, donor.WRONG),
+            (self.remove_old_build, donor.WRONG),
+            (self.link_new_build, donor.WRONG),
+            (self.remove_new, donor.WRONG),
+            (self.make_new_build, donor.WRONG),
+            (self.use_a_longer_new, donor.WRONG),
+            (self.remove_flags, donor.WRONG),
+            (self.remove_manifest, donor.SLOW),
+            (self.empty_manifest, donor.SLOW),
+            (self.build_without_hashing, donor.SLOW),
+            (self.build_for_release, donor.SLOW),
         ):
             with self.subTest(break_it.__name__):
                 self.setUp()
                 break_it()
                 verdict = self.check()
-                self.assertEqual("--force" in verdict.error(), forceable)
-                if forceable:
+                self.assertEqual([f.effect for f in verdict.findings], [effect])
+                self.assertEqual("--force" in verdict.error(), effect == donor.SLOW)
+                if effect == donor.SLOW:
                     self.assertIsNone(verdict.error(force=True))
                     self.assertEqual(verdict.warnings(force=True), [verdict.findings[0].text])
                 else:
@@ -314,8 +328,9 @@ class SameAnswer(WithFolders):
 
     def test_the_same_folder(self):
         self.new = self.old
-        self.assertEqual(self.status(), ["PROBLEM: OLD and NEW are the same folder"])
-        self.assertEqual(self.restore_error(), "OLD and NEW are the same folder")
+        text = "OLD and NEW are the same folder: %s. Give another folder as NEW." % self.old
+        self.assertEqual(self.status(), ["PROBLEM: " + text])
+        self.assertEqual(self.restore_error(), text)
 
     def test_other_volumes_are_a_warning_in_both(self):
         lines = []

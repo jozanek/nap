@@ -17,8 +17,7 @@ def status(old, new):
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     verdict = donor.check(old, new, hashing=swift.supports_hashing())
-    prefix = {donor.PROBLEM: "PROBLEM: ", donor.WARNING: "warning: "}
-    lines = [prefix[f.kind] + f.text for f in verdict.findings]
+    lines = [("warning: " if f.effect == donor.NOTE else "PROBLEM: ") + f.text for f in verdict.findings]
     if verdict.error() is None:
         lines.append("ok: `nap restore` can use this donor")
     head_old, head_new = _git(old, "rev-parse", "HEAD"), _git(new, "rev-parse", "HEAD")

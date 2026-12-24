@@ -58,7 +58,7 @@ for you. If you call `swift build` yourself, give the same flags every time
 | `refresh DONOR [--remote origin] [--branch main]` | Move the donor to the latest commit of the main branch (detached) and build it. The donor must be clean. |
 | `new DONOR BRANCH [--base REF] [--parent DIR]` | Make a git worktree for BRANCH, with a path of the same length as the donor path, start the branch at the donor's commit, and restore the donor's build into it. |
 | `trim ROOT [--dry-run] [--configuration debug\|release]` | Delete the output files of the link commands. Without `--configuration`, it uses the configuration in the saved flags. |
-| `status OLD NEW` | Check that OLD is a good donor for NEW. A `PROBLEM` line means that `nap restore OLD NEW` would stop. It uses the same checks as `restore` and `new`. It also shows the commit difference and uncommitted changes. |
+| `status OLD NEW` | Check that OLD is a good donor for NEW. A `PROBLEM` line means that `nap restore OLD NEW` would stop, and it ends with the next step. It uses the same checks as `restore` and `new`. It also shows the commit difference and uncommitted changes. |
 | `doctor ROOT` | Check that this tool computes the same argument hash as your `swift-driver`. |
 | `gen-options Options.swift OUT.json` | Make a new options table for a newer `swift-driver`. |
 
