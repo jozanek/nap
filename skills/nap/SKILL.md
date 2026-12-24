@@ -77,8 +77,7 @@ run:
   `nap build WORKTREE -- FLAGS`. FLAGS are the flags in
   `DONOR/.build/nap.json`. If that file is missing, ask the user for them.
 - If `WORKTREE/.build` exists already, keep it. If it has no `nap.json`, add
-  `-- FLAGS` to the build. Delete it only if the build fails and the error
-  names a path in DONOR: then a restore was stopped there.
+  `-- FLAGS` to the build.
 
 ## The donor
 

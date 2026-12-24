@@ -191,6 +191,8 @@ Other facts from the same test:
   a restore. Clang keeps no state between builds, and its command line holds
   the new root path. In a test with a small C target, the build after a
   restore compiled the C file and skipped the Swift files.
+- **A killed restore can leave a folder `.build-nap-*` in the new worktree.** git
+  ignores it. Delete it if no restore runs there.
 - **Same APFS volume.** The clone needs both folders on one volume. On two
   volumes, the copy uses disk space. `restore`, `new` and `status` warn about this.
 - **File times.** If you change a file but keep its old file time (for

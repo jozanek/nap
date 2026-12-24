@@ -281,8 +281,22 @@ leaves out checks 3 and 7, because NEW does not exist yet. Then `restore` checks
 again. This is not a waste: the branch itself can hold a `.build` symlink. `new`
 gives the toolchain answer to `restore`, so `swiftc` starts only once.
 
-A symlink can also appear after the checks. So `restore` looks at `.build` in NEW
-again after the copy, before it patches a file.
+## A stopped restore
+
+A clone that still has the paths of OLD looks like a finished build, but a build in
+it fails: clang refuses the module files. Before, `restore` cloned to `NEW/.build`
+directly, so a kill in the first two steps left such a folder.
+
+Now `restore` clones and patches in a private folder in NEW, `.build-nap-*`, and then
+renames the clone to `.build`. After a kill, NEW has no `.build`, or one with the right
+paths and flags. A build in it compiles too much, but its result is right. The tests
+kill a real restore at four steps.
+
+The rename also needs no check for a `.build` that appears late. It fails if `.build`
+is a symlink or a folder with files, and changes nothing there.
+
+After a kill, the private folder can stay. It has a `.gitignore`, so nobody commits it.
+`restore` does not delete an old one, because another restore could still use it.
 
 ## `build.db` is not restored
 

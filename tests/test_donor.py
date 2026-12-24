@@ -212,7 +212,7 @@ class NextStep(WithFolders):
             (self.remove_old_build, "Build OLD with `nap build {old}`."),
             (self.link_new_build, "If a branch tracks the link, remove it from the branch."),
             (self.remove_new, "Make the worktree first."),
-            (self.make_new_build, "If a restore was stopped there, remove the folder and restore again."),
+            (self.make_new_build, "Build NEW with `nap build {new}`."),
             (self.use_a_longer_new, "`nap new` makes such a worktree."),
             (self.remove_flags, "or give the flags to `nap restore` after `--`."),
             (self.remove_manifest, "Build OLD with `nap build {old}`."),
@@ -224,7 +224,7 @@ class NextStep(WithFolders):
                 self.setUp()
                 break_it()
                 text = self.check().findings[0].text
-                self.assertTrue(text.endswith(step.format(old=self.old)), text)
+                self.assertTrue(text.endswith(step.format(old=self.old, new=self.new)), text)
 
 
 class Order(WithFolders):

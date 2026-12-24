@@ -12,7 +12,7 @@ from unittest import mock
 from nap import argshash, cli, flags, manifest, restore, swift
 from nap.options import Table
 
-from .util import copy, read, warnings_in, write
+from .util import copy, git, read, warnings_in, write
 
 TABLE = Table()
 SWIFTC = "/t/usr/bin/swiftc"
@@ -249,59 +249,51 @@ def files_under(folder):
 
 
 class RestoreErrors(WithRoots):
-    """A failed step ends in a RestoreError that says why, and leaves no `.build` in NEW."""
+    """A failed step ends in an error that says why, and leaves nothing in NEW."""
 
     def test_a_failed_copy_leaves_no_partial_folder(self):
         with self.assertRaisesRegex(restore.RestoreError, r"copying .* failed \(exit code 1\)"):
             self.restore(fail="cp")
-        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+        self.assertEqual(os.listdir(self.new), [])
 
     def test_a_failed_plan_says_why_and_removes_the_clone(self):
         with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
             self.restore(fail="swift")
-        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+        self.assertEqual(os.listdir(self.new), [])
 
     def test_a_system_error_in_a_step_removes_the_clone(self):
         error = PermissionError(13, "Permission denied", "/x/file.o")
         with mock.patch.object(restore.relocate, "relocate", side_effect=error):
             with self.assertRaises(PermissionError):
                 self.restore()
-        self.assertFalse(os.path.exists(os.path.join(self.new, ".build")))
+        self.assertEqual(os.listdir(self.new), [])
 
-    def test_a_symlink_that_appears_after_the_checks_is_refused_and_the_warning_names_the_copy_behind_it(self):
-        # NEW/.build was no link when `restore` checked it. The link appears before `cp` runs, as in a race.
-        # `cp` then writes the clone into the folder behind the link.
+    def restore_with_a_late_build(self, make_build):
+        """Run a restore where MAKE_BUILD makes NEW/.build after the checks, as in a race. The restore must stop."""
+        real_relocate = restore.relocate.relocate
+
+        def build_first(*args):
+            make_build(os.path.join(self.new, ".build"))
+            return real_relocate(*args)
+
+        with mock.patch.object(restore.relocate, "relocate", side_effect=build_first):
+            with self.assertRaises(OSError):  # the command line shows it as an error, without a traceback
+                self.restore()
+        self.assertEqual(os.listdir(self.new), [".build"])  # it is not ours, so it stays
+
+    def test_a_symlink_that_appears_after_the_checks_stays_and_nothing_is_written_behind_it(self):
         target = os.path.join(os.path.dirname(self.new), "elsewhere")
         os.makedirs(target)
-        path = os.path.join(target, "f.d")
-        write(path, os.fsencode(self.old) + b"/a.swift")
-        real_run = restore._run
+        self.restore_with_a_late_build(lambda build: os.symlink(target, build))
+        self.assertTrue(os.path.islink(os.path.join(self.new, ".build")))
+        self.assertEqual(os.listdir(target), [])
 
-        def link_first(argv, what):
-            os.symlink(target, argv[-1])
-            real_run(argv, what)
-
-        lines = []
-        with mock.patch.object(restore, "_run", side_effect=link_first):
-            with self.assertRaisesRegex(restore.RestoreError, "symlink"):  # the CLI shows a RestoreError, not a ValueError
-                self.restore(log=lines.append)
-        self.assertFalse(os.path.lexists(os.path.join(self.new, ".build")))
-        self.assertEqual(read(path), os.fsencode(self.old) + b"/a.swift")  # the folder behind the link is not patched
-        copy = os.path.join(target, ".build")
-        self.assertTrue(os.path.isdir(copy))  # we do not delete in a folder that is not ours
-        warnings = warnings_in(lines)
-        self.assertEqual(len(warnings), 1, lines)
-        self.assertIn(copy, warnings[0])
-
-    def test_a_link_that_can_not_be_removed_gives_a_warning_and_no_error(self):
-        link = os.path.join(self.new, ".build")
-        os.symlink(os.path.join(self.new, "nowhere"), link)
-        lines = []
-        error = PermissionError(13, "Permission denied", link)
-        with mock.patch.object(restore.os, "unlink", side_effect=error):
-            restore._remove_clone(link, lines.append)
-        self.assertEqual(len(warnings_in(lines)), 1, lines)
-        self.assertIn("could not remove " + link, lines[0])
+    def test_a_build_that_appears_after_the_checks_stays_as_it_is(self):
+        def make_build(build):
+            os.makedirs(build)
+            write(os.path.join(build, "keep.txt"), "mine", "w")
+        self.restore_with_a_late_build(make_build)
+        self.assertEqual(os.listdir(os.path.join(self.new, ".build")), ["keep.txt"])
 
     def test_a_retry_after_a_failed_copy_is_possible(self):
         with self.assertRaises(restore.RestoreError):
@@ -310,7 +302,7 @@ class RestoreErrors(WithRoots):
             self.restore(fail="swift")  # the second run got as far as the plan: no ".build exists already"
 
     def make_one_folder_that_stays(self):
-        """Add a read-only folder with a file, and 30 folders with a file, to OLD's build. Return the clone's path.
+        """Add a read-only folder with a file, and 30 folders with a file, to OLD's build.
 
         `cp -p` copies the mode, so `rmtree` can not remove the file in the clone of the read-only folder.
         The other 30 files show that the cleanup goes on after that error.
@@ -323,18 +315,18 @@ class RestoreErrors(WithRoots):
         os.makedirs(folder)
         write(os.path.join(folder, "file"), "x", "w")
         os.chmod(folder, 0o500)
-        clone = os.path.join(self.new, ".build")
 
         def make_writable():
-            for path in (folder, os.path.join(clone, "read-only")):
-                if os.path.isdir(path):
-                    os.chmod(path, 0o700)
+            for root in (self.old, self.new):
+                for path, _dirs, _names in os.walk(root):
+                    if os.path.basename(path) == "read-only":
+                        os.chmod(path, 0o700)
         self.addCleanup(make_writable)
-        return clone
 
     @SKIP_AS_ROOT
     def test_a_clone_that_can_not_be_removed_stays_and_the_warning_says_so(self):
-        clone = self.make_one_folder_that_stays()
+        self.make_one_folder_that_stays()
+        clone = os.path.join(self.new, ".build")
         lines = []
         with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
             self.restore(fail="swift", log=lines.append)  # the first error is the one we raise
@@ -352,6 +344,8 @@ class RestoreErrors(WithRoots):
             with self.assertRaises(KeyboardInterrupt):
                 self.restore(log=lines.append)
         self.assertEqual(len(warnings_in(lines)), 1, lines)
+        private, = os.listdir(self.new)
+        self.assertIn("could not remove " + os.path.join(self.new, private), warnings_in(lines)[0])
 
     def test_a_clone_that_never_existed_is_no_problem(self):
         lines = []
@@ -376,6 +370,39 @@ class RestoreErrors(WithRoots):
                 code = cli.main(["restore", self.old, self.new, "--", "-Xswiftc", "-DX"])
         self.assertEqual(code, 2)
         self.assertRegex(err.getvalue(), r"^error: planning the build .* failed \(exit code 1\)\n$")
+
+
+class CloneInAPrivateFolder(WithRoots):
+    """`.build` appears only when the clone is ready. `test_integration.py` kills a real restore."""
+
+    def test_the_clone_is_ready_when_build_appears(self):
+        write(os.path.join(self.old, ".build", "f.d"), os.fsencode(self.old) + b"/a.swift")
+        states = []
+
+        def look(*_):
+            states.append(os.path.exists(os.path.join(self.new, ".build")))
+        real_relocate = restore.relocate.relocate
+        with mock.patch.object(restore.relocate, "relocate", side_effect=lambda *a: look() or real_relocate(*a)), \
+                mock.patch.object(restore, "_remove"):  # a kill: no cleanup runs
+            with self.assertRaises(restore.RestoreError):
+                self.restore(fail="swift")
+        self.assertEqual(states, [False])
+        build = os.path.join(self.new, ".build")
+        self.assertEqual(read(os.path.join(build, "f.d")), os.fsencode(self.new) + b"/a.swift")
+        self.assertEqual(flags.load(self.new).flags, ["-Xswiftc", "-DX"])  # the given flags, before the plan
+
+    def test_git_does_not_show_the_private_folder(self):
+        git(self.new, "init", "-q")
+        shown = []
+
+        def look(*_):
+            self.assertEqual(len([n for n in os.listdir(self.new) if n.startswith(".build-nap-")]), 1)
+            shown.append(git(self.new, "status", "--porcelain"))
+            raise KeyboardInterrupt
+        with mock.patch.object(restore.relocate, "relocate", side_effect=look):
+            with self.assertRaises(KeyboardInterrupt):
+                self.restore()
+        self.assertEqual(shown, [""])
 
 
 class RestoreUsesTheRule(WithRoots):

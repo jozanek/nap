@@ -1,8 +1,9 @@
 """Restore a SwiftPM build folder from another worktree.
 
 Steps:
-1. Clone OLD/.build to NEW/.build (APFS copy-on-write, no disk space).
-2. Replace the old root path by the new root path inside the clone.
+1. Clone OLD/.build to a private folder in NEW (APFS copy-on-write, no disk space).
+2. Replace the old root path by the new root path inside the clone. Then move
+   the clone to NEW/.build.
 3. Toolchains without file hashing (before Swift 6.3) only: copy the file time
    of every unchanged source file from OLD to NEW (`filetimes.sync`).
 4. Let SwiftPM plan the build in NEW (it compiles nothing). This writes the
@@ -14,6 +15,7 @@ Then a normal `swift build` with the same flags compiles only what changed.
 import os
 import shutil
 import subprocess
+import tempfile
 
 from . import argshash, donor, filetimes, flags as flags_mod, manifest, relocate, swift
 from .options import Table
@@ -34,29 +36,48 @@ def _run(argv, what):
         raise RestoreError("%s failed (exit code %d)" % (what, e.returncode)) from None
 
 
-def _remove_clone(clone, log):
-    """Remove the clone of a failed restore. If a part stays, warn and name the folder.
+def _remove(folder, log):
+    """Remove FOLDER, which this restore made. If a part stays, warn and name the folder.
 
-    The first call removes all that it can, and it ignores errors. If the clone is
+    The first call removes all that it can, and it ignores errors. If the folder is
     still there, a second call fails at the first error that is left, and we report
-    that error. A folder that stays makes the next restore stop with ".build exists already".
-
-    The clone can be a symlink, if one appeared after our checks. `rmtree` refuses
-    a symlink, so we remove the link. `cp` can have written a copy of the build into
-    the folder behind it. That folder is not ours, so we leave it and name the copy.
+    that error. A `.build` that stays makes the next restore stop with ".build exists already".
     """
-    shutil.rmtree(clone, ignore_errors=True)
-    if not os.path.lexists(clone):
+    shutil.rmtree(folder, ignore_errors=True)
+    if not os.path.lexists(folder):
         return
     try:
-        if os.path.islink(clone):
-            copy = os.path.join(os.path.realpath(clone), ".build")
-            os.unlink(clone)
-            log("warning: %s was a symlink. We removed the link, but a copy of the build can be in %s." % (clone, copy))
-        else:
-            shutil.rmtree(clone)
+        shutil.rmtree(folder)
     except OSError as e:
-        log("warning: could not remove %s: %s. Remove it before you try again." % (clone, e))
+        log("warning: could not remove %s: %s. Remove it before you try again." % (folder, e))
+
+
+def _clone(old, new, settings, log):
+    """Make NEW/.build: a clone of OLD/.build with the root path of NEW and the flags in SETTINGS.
+
+    A build in a clone that still has the paths of OLD fails. So we work in a private
+    folder, and `.build` appears only when the clone is ready. If a kill stops the
+    restore, NEW has no `.build`, or one that a build can use. Such a build compiles
+    too much, but its result is right.
+
+    A `.build` that appears after `donor.check` is safe. The rename fails if it is a
+    symlink or a folder with files, and changes nothing there.
+    """
+    private = tempfile.mkdtemp(prefix=".build-nap-", dir=new)
+    clone = os.path.join(private, ".build")
+    try:
+        # After a kill, this folder stays. git must not show it, or somebody commits a whole build.
+        with open(os.path.join(private, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("*\n")
+        log("1. clone .build")
+        _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
+        log("2. replace the root path")
+        stats = relocate.relocate(clone, old, new)
+        log("   %(patched)d of %(files)d files patched" % stats)
+        flags_mod.save(private, settings)
+        os.rename(clone, os.path.join(new, ".build"))
+    finally:
+        _remove(private, log)
 
 
 def _package_names(root, configuration):
@@ -157,17 +178,8 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
     # The donor has the hashing flag (`donor.check` looks for it), so NEW must have it too.
     settings = flags_mod.decide(saved, raw_flags, build_tests, hashing=use_hashing)
 
-    clone = os.path.join(new, ".build")
+    _clone(old, new, settings, log)
     try:
-        log("1. clone .build")
-        _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
-        # A symlink can appear after `donor.check`. `relocate` refuses it too, but with a ValueError.
-        problem = relocate.build_problem(clone, "NEW")
-        if problem:
-            raise RestoreError(problem)
-        log("2. replace the root path")
-        stats = relocate.relocate(clone, old, new)
-        log("   %(patched)d of %(files)d files patched" % stats)
         if not use_hashing:
             log("3. copy the file times of unchanged source files (this swift-driver has no file hashing)")
             times = filetimes.sync(old, new)
@@ -181,9 +193,8 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
         )
         log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=settings.configuration)
-        flags_mod.save(new, settings)
     except BaseException:
-        _remove_clone(clone, log)
+        _remove(os.path.join(new, ".build"), log)
         raise
     for module, status in result:
         log("   %-28s %s" % (module, status))
