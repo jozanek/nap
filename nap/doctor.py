@@ -12,18 +12,11 @@ from . import argshash, flags as flags_mod, manifest
 from .options import Table
 
 
-class DoctorError(Exception):
-    pass
-
-
 def doctor(root, table=None):
     """Return a list of (module, status). Status is "match", "no match", "no build record" or "unknown option"."""
-    configuration = flags_mod.saved_configuration(root)
-    if configuration == "release":
-        raise DoctorError(flags_mod.release_problem(root))
     table = table or Table()
     out = []
-    for argv in manifest.compile_commands(manifest.manifest_path(root, configuration)):
+    for argv in manifest.compile_commands(manifest.manifest_path(root, flags_mod.saved_configuration(root))):
         swiftc, args = argv[0], argv[1:]
         module = manifest.module_name(args)
         priors = manifest.priors_path(args)

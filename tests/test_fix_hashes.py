@@ -285,7 +285,7 @@ class Checks(unittest.TestCase):
         old = tempfile.mkdtemp()
         os.makedirs(os.path.join(old, ".build"))
         write(os.path.join(old, ".build", "debug.yaml"), "commands:\n", "w")
-        self.assertEqual(restore.check_old_build(old, hashing=False), ["no Swift compile commands in the manifest"])
+        self.assertEqual(restore.check_old_build(old, hashing=False), [manifest.nothing_to_restore("OLD")])
 
 
 class WithRoots(unittest.TestCase):
@@ -465,15 +465,22 @@ class RestoreErrors(WithRoots):
 class RestoreUsesTheRule(WithRoots):
     """`restore` plans with the settings from `flags.decide`. `Decide` in `test_flags.py` tests the rule itself."""
 
-    def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
+    def plan(self, build_tests=None):
+        """The plan command of a restore from OLD, whose build has the test targets."""
         flags.save(self.old, flags.Settings(True, ["-Xswiftc", "-DX"]))
         # Without the clone and the relocation, the plan step runs on every system.
         with mock.patch.object(restore, "_run") as run, mock.patch.object(restore.relocate, "relocate") as relocate:
             relocate.return_value = {"patched": 0, "files": 0}
             with self.assertRaises(manifest.NoManifest):  # nothing wrote a manifest in NEW
-                restore.restore(self.old, self.new, build_tests=False, hashing=False, log=lambda *_: None)
-        self.assertEqual(run.call_args_list[-1].args[0],
-                         ["swift", "build", "--package-path", self.new, "--print-manifest-job-graph", "-Xswiftc", "-DX"])
+                restore.restore(self.old, self.new, build_tests=build_tests, hashing=False, log=lambda *_: None)
+        return run.call_args_list[-1].args[0]
+
+    def test_the_plan_uses_the_saved_settings(self):
+        self.assertEqual(self.plan(), ["swift", "build", "--package-path", self.new, "--build-tests",
+                                       "--print-manifest-job-graph", "-Xswiftc", "-DX"])
+
+    def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
+        self.assertNotIn("--build-tests", self.plan(build_tests=False))
 
 
 class ReleaseDonor(WithRoots):
@@ -482,19 +489,21 @@ class ReleaseDonor(WithRoots):
     def setUp(self):
         super().setUp()
         build = os.path.join(self.old, ".build")
-        os.rename(os.path.join(build, "debug.yaml"), os.path.join(build, "release.yaml"))
+        # SwiftPM writes this into a release manifest. `test_integration.py` checks it with a real build.
+        text = read(os.path.join(build, "debug.yaml"), "r").replace('"-incremental"', '"-whole-module-optimization"')
+        write(os.path.join(build, "release.yaml"), text, "w")  # `debug.yaml` stays: an old debug build
         flags.save(self.old, flags.Settings(True, ["-c", "release"]))
 
     def test_a_release_donor_is_refused_with_a_true_message(self):
         with self.assertRaises(restore.RestoreError) as cm:
             self.restore(raw_flags=None)
-        self.assertIn("OLD is a release build", str(cm.exception))
+        self.assertIn("OLD has no Swift module", str(cm.exception))
         self.assertNotIn("does not exist", str(cm.exception))
         self.assertEqual(self.commands, [])
 
     def test_the_flags_after_the_dashes_count_too(self):
         os.remove(flags.path(self.old))
-        with self.assertRaisesRegex(restore.RestoreError, "OLD is a release build"):
+        with self.assertRaisesRegex(restore.RestoreError, "OLD has no Swift module"):
             self.restore(raw_flags=["--configuration", "release"])
 
     def test_force_goes_on_with_a_warning(self):
@@ -502,7 +511,7 @@ class ReleaseDonor(WithRoots):
         with self.assertRaisesRegex(restore.RestoreError, "copying"):
             self.restore(fail="cp", raw_flags=None, force=True, log=lines.append)
         self.assertEqual(len(warnings_in(lines)), 1, lines)
-        self.assertIn("OLD is a release build", lines[0])
+        self.assertIn("OLD has no Swift module", lines[0])
 
 
 if __name__ == "__main__":

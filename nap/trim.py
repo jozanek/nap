@@ -10,15 +10,11 @@ or `swift test` links them again. Nothing else changes.
 """
 import os
 
-from . import flags as flags_mod, manifest
+from . import manifest
 
 
-def trim(root, dry_run=False, configuration=None):
-    """Delete the link outputs of ROOT. Return a list of (path, size).
-
-    `configuration`: `debug` or `release`. None uses the one in the saved flags.
-    """
-    configuration = configuration or flags_mod.saved_configuration(root)
+def trim(root, dry_run=False, configuration="debug"):
+    """Delete the link outputs of ROOT. Return a list of (path, size)."""
     build = os.path.realpath(os.path.join(root, ".build")) + os.sep
     removed = []
     for path in manifest.link_outputs(manifest.manifest_path(root, configuration)):

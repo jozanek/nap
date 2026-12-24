@@ -135,8 +135,6 @@ def check_old_build(old, configuration="debug", hashing=None):
 
     `hashing`: does the toolchain know the file hashing flag? (None: ask the toolchain.)
     """
-    if configuration == "release":
-        return [flags_mod.release_problem("OLD")]
     use_hashing = swift.supports_hashing() if hashing is None else hashing
     path = manifest.manifest_path(old, configuration)
     try:
@@ -145,7 +143,7 @@ def check_old_build(old, configuration="debug", hashing=None):
         return ["%s does not exist. Build OLD first." % path]
     problems = []
     if not commands:
-        problems.append("no Swift compile commands in the manifest")
+        problems.append(manifest.nothing_to_restore("OLD"))
     if use_hashing and any(HASHING_FLAG not in c for c in commands):
         problems.append(
             "OLD was built without %s. Every changed file time would look like a change." % HASHING_FLAG
@@ -183,7 +181,7 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
             % (old, old)
         )
     # The donor has the hashing flag (we check it below), so NEW must have it too.
-    settings = flags_mod.decide(saved, raw_flags, build_tests, use_hashing)
+    settings = flags_mod.decide(saved, raw_flags, build_tests, hashing=use_hashing)
     if old == new:
         raise RestoreError("OLD and NEW are the same folder")
     problem = relocate.root_problem(old, new)

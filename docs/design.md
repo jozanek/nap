@@ -229,16 +229,16 @@ exist. So `nap.json` has no field for the configuration, and only `trim` has the
 option `--configuration`. A folder can hold a debug and a release build, and
 both have binaries to delete.
 
-**The hashing flag is added to saved flags too.** Flags that were saved with
-Xcode 16 do not have it. Without this rule, `restore` refuses such a donor after
-an update to Xcode 26, and a new `nap build` does not help.
+**The toolchain decides the hashing flag.** The saved flags can come from another
+toolchain. So `decide` adds the flag if the toolchain knows it, and removes it if
+not. `build`, `test` and `restore` all ask `decide`. A flag that is there keeps its
+place, because the order counts for the arguments hash.
 
-**A release donor is refused.** In a release build, SwiftPM passes
-`-whole-module-optimization` and not `-incremental` (we read this in the source
-of SwiftPM 6.1 and 6.3). The driver then compiles each module in full, so there
-are no unchanged files to skip. The flags alone decide this. We do not look in
-the manifest for a build where someone turned whole module optimization off.
-`--force` is the way out for that rare case.
+**The flags say which build. The manifest says if a restore can use it.** nap can
+use a module only if its command has `-incremental`. SwiftPM never writes that for
+a release build, and not for Embedded Swift (we read this in the source of SwiftPM
+6.1 and 6.3). The driver then compiles each module in full. So a release donor is
+refused, with no rule for the word `release`.
 
 ## `build.db` is not restored
 

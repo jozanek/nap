@@ -57,21 +57,29 @@ def split_flags(raw):
     return [x for x in raw if x != "--build-tests"]
 
 
-def ensure_hashing(args):
-    """Add the file hashing flag if it is missing."""
+def match_toolchain(args, hashing):
+    """Add or remove the file hashing flag, so that it is there only if the toolchain knows it.
+
+    A flag that is there keeps its place, because the order counts for the arguments hash.
+    """
     args = list(args)
-    return args if HASHING_FLAG in args else args + HASHING
+    if hashing:
+        return args if HASHING_FLAG in args else args + HASHING
+    while HASHING_FLAG in args:
+        i = args.index(HASHING_FLAG)
+        del args[max(i - 1, 0):i + 1]  # with its `-Xswiftc`
+    return args
 
 
-def decide(saved, given=None, build_tests=None, hashing=False):
-    """Return the Settings for a build, a restore or a plan.
+def decide(saved, given=None, build_tests=None, *, hashing):
+    """Return the Settings for a build, a test or a restore.
 
     `saved`: the Settings from `load`, or None.
     `given`: the flags that the caller typed. They replace the saved flags.
     `build_tests`: True or False wins. None uses the saved choice; with no saved
     settings, or with given flags, None means True.
-    `hashing`: does the toolchain know the file hashing flag? If it does, the flag
-    is added, also to saved flags. They can come from an older toolchain.
+    `hashing`: does the toolchain know the file hashing flag? The toolchain decides
+    if the flag is there, not the saved flags. They can come from another toolchain.
     """
     if given:
         base = Settings(True, split_flags(given))
@@ -79,7 +87,7 @@ def decide(saved, given=None, build_tests=None, hashing=False):
         base = saved or Settings(True, [])
     return Settings(
         base.build_tests if build_tests is None else build_tests,
-        ensure_hashing(base.flags) if hashing else list(base.flags),
+        match_toolchain(base.flags, hashing),
     )
 
 
@@ -105,12 +113,5 @@ def load(root):
 
 def saved_configuration(root):
     """The configuration in the saved flags of ROOT. Without saved flags, it is `debug`."""
-    return decide(load(root)).configuration
-
-
-def release_problem(name):
-    """Why nap cannot use a release build. NAME is the folder."""
-    return (
-        "%s is a release build. SwiftPM compiles each module as a whole there, so a restore saves nothing. "
-        "Use a donor with a debug build." % name
-    )
+    saved = load(root)
+    return saved.configuration if saved else "debug"

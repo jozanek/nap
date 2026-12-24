@@ -43,14 +43,14 @@ def build(root, raw_flags=None, build_tests=None, capture=False, extra=(), hashi
     not know a flag, and a saved bad flag would break every later build, test
     and restore. A failed build keeps the flags that were saved before.
 
-    If the toolchain knows the file hashing flag, it is always added, because a
+    If the toolchain knows the file hashing flag, it is always there, because a
     restore needs it. `hashing=False` leaves it out (older toolchains do this by themselves).
     `extra` flags are used for this run only (for example `-Xswiftc -v`); they must
     not change the compiler command line, or the next build will compile in full.
     Returns the finished process.
     """
     use_hashing = supports_hashing() if hashing is None else hashing
-    settings = flags_mod.decide(flags_mod.load(root), raw_flags, build_tests, use_hashing)
+    settings = flags_mod.decide(flags_mod.load(root), raw_flags, build_tests, hashing=use_hashing)
     command = build_command(root, settings.flags + list(extra), settings.build_tests)
     result = subprocess.run(command, capture_output=capture, text=True)
     if result.returncode == 0:
@@ -58,9 +58,10 @@ def build(root, raw_flags=None, build_tests=None, capture=False, extra=(), hashi
     return result
 
 
-def test(root, extra=(), capture=False):
-    """Run `swift test` in ROOT with the saved flags."""
+def test(root, extra=(), capture=False, hashing=None):
+    """Run `swift test` in ROOT with the flags that the next `build` would use."""
     saved = flags_mod.load(root)
     if not saved:
         raise NoFlagsError("%s has no saved flags. Run `nap build %s` first." % (root, root))
-    return subprocess.run(test_command(root, saved.flags, extra), capture_output=capture, text=True)
+    settings = flags_mod.decide(saved, hashing=supports_hashing() if hashing is None else hashing)
+    return subprocess.run(test_command(root, settings.flags, extra), capture_output=capture, text=True)

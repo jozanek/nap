@@ -71,6 +71,15 @@ def compile_commands(path):
             yield argv
 
 
+def nothing_to_restore(name):
+    """What to say if `compile_commands` finds nothing in the build of the folder NAME."""
+    return (
+        "%s has no Swift module that compiles file by file, so a restore saves nothing. A release build is always "
+        "like this. To make a debug build, give all its flags: `nap build %s -- FLAGS` (`-c debug` if it has none)."
+        % (name, name)
+    )
+
+
 def root_compile_commands(path):
     """The command lines of the Swift module compiles of the root package.
 
