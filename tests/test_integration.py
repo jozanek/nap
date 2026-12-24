@@ -294,7 +294,7 @@ class AnyToolchain(unittest.TestCase):
         path = manifest.manifest_path(a, "release")
         self.assertIn("-whole-module-optimization", read(path, "r"))
         self.assertEqual(list(manifest.compile_commands(path)), [])
-        with self.assertRaisesRegex(restore.RestoreError, "OLD is a release build"):
+        with self.assertRaisesRegex(restore.RestoreError, "OLD has no Swift module"):
             restore.restore(a, b, log=quiet)
 
     def test_restore_without_file_hashing_skips_unchanged_files_and_builds_changed_ones(self):

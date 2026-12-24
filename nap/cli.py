@@ -100,9 +100,12 @@ def cmd_doctor(args):
         result = doctor_mod.doctor(args.root)
     except manifest.NoManifest as e:
         return _no_build(args.root, flags_mod.saved_configuration(args.root), e)
+    if not result:
+        print("error: " + manifest.nothing_to_restore(args.root), file=sys.stderr)
+        return 2
     for module, state in result:
         print("%-28s %s" % (module, state))
-    ok = all(s == "match" for _, s in result) and bool(result)
+    ok = all(s == "match" for _, s in result)
     print("All modules match." if ok else "Some modules do not match: `restore` will not speed up those modules.")
     return 0 if ok else 1
 
@@ -188,7 +191,7 @@ def main(argv=None):
     args.flags = args_for_swift
     try:
         return args.func(args)
-    except (restore_mod.RestoreError, worktree.WorktreeError, doctor_mod.DoctorError, swift.NoFlagsError, OSError) as e:
+    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except manifest.NoManifest as e:

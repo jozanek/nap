@@ -238,9 +238,10 @@ class NewWorktreePreflight(WithDonor):
         # The build exists. `new` looked for `debug.yaml` and said "Build OLD first".
         flags.save(self.donor, flags.Settings(True, ["-c", "release"]))
         write(os.path.join(self.donor, ".build", "release.yaml"), "commands:\n", "w")
-        with self.assertRaises(worktree.WorktreeError) as cm:
-            worktree.new_worktree(self.donor, "feature/login", log=lambda *_: None)
-        self.assertIn("OLD is a release build", str(cm.exception))
+        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
+            with self.assertRaises(worktree.WorktreeError) as cm:
+                worktree.new_worktree(self.donor, "feature/login", log=lambda *_: None)
+        self.assertIn("OLD has no Swift module", str(cm.exception))
         self.assertNotIn("does not exist", str(cm.exception))
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])

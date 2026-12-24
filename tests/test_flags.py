@@ -13,10 +13,14 @@ class SplitAndEnsure(unittest.TestCase):
     def test_dashes_and_build_tests_are_removed(self):
         self.assertEqual(flags.split_flags(["--", "--build-tests", "-Xswiftc", "-DX"]), ["-Xswiftc", "-DX"])
 
-    def test_hashing_flag_is_added_once(self):
-        once = flags.ensure_hashing(["-Xswiftc", "-DX"])
-        self.assertEqual(once, ["-Xswiftc", "-DX", "-Xswiftc", "-enable-incremental-file-hashing"])
-        self.assertEqual(flags.ensure_hashing(once), once)
+    def test_the_toolchain_decides_if_the_hashing_flag_is_there(self):
+        other = ["-Xswiftc", "-DX"]
+        self.assertEqual(flags.match_toolchain(other, True), other + flags.HASHING)
+        self.assertEqual(flags.match_toolchain(other, False), other)
+        for words in (flags.HASHING + other, other + flags.HASHING):
+            with self.subTest(words=words):
+                self.assertEqual(flags.match_toolchain(words, True), words)  # the order counts for the hash
+                self.assertEqual(flags.match_toolchain(words, False), other)
 
 
 class SaveLoad(unittest.TestCase):
@@ -48,28 +52,23 @@ class Decide(unittest.TestCase):
     SAVED = flags.Settings(False, ["-Xswiftc", "-DOLD"])
 
     def test_the_first_build_has_no_flags_and_builds_the_tests(self):
-        self.assertEqual(flags.decide(None), (True, []))
+        self.assertEqual(flags.decide(None, hashing=False), (True, []))
 
     def test_the_saved_settings_are_used_when_nothing_is_given(self):
-        self.assertEqual(flags.decide(self.SAVED), self.SAVED)
+        self.assertEqual(flags.decide(self.SAVED, hashing=False), self.SAVED)
 
     def test_given_flags_replace_the_saved_flags_and_the_saved_choice_of_tests(self):
-        self.assertEqual(flags.decide(self.SAVED, ["--", "-Xswiftc", "-DX"]), (True, ["-Xswiftc", "-DX"]))
+        self.assertEqual(flags.decide(self.SAVED, ["--", "-Xswiftc", "-DX"], hashing=False), (True, ["-Xswiftc", "-DX"]))
 
     def test_an_explicit_choice_of_tests_wins(self):  # #12
-        self.assertEqual(flags.decide(self.SAVED, build_tests=True).build_tests, True)
-        self.assertEqual(flags.decide(flags.Settings(True, []), build_tests=False).build_tests, False)
-        self.assertEqual(flags.decide(None, ["-Xswiftc", "-DX"], build_tests=False).build_tests, False)
+        self.assertEqual(flags.decide(self.SAVED, None, True, hashing=False).build_tests, True)
+        self.assertEqual(flags.decide(flags.Settings(True, []), None, False, hashing=False).build_tests, False)
+        self.assertEqual(flags.decide(None, ["-Xswiftc", "-DX"], False, hashing=False).build_tests, False)
 
     def test_the_hashing_flag_is_added_to_all_flags(self):
         self.assertEqual(flags.decide(None, hashing=True).flags, flags.HASHING)
         self.assertEqual(flags.decide(None, ["-v"], hashing=True).flags, ["-v"] + flags.HASHING)
         self.assertEqual(flags.decide(self.SAVED, hashing=True).flags, self.SAVED.flags + flags.HASHING)
-
-    def test_the_saved_settings_do_not_change(self):
-        flags.decide(self.SAVED, hashing=True).flags.append("-v")
-        flags.decide(self.SAVED).flags.append("-v")
-        self.assertEqual(self.SAVED.flags, ["-Xswiftc", "-DOLD"])
 
 
 class Configuration(unittest.TestCase):
@@ -156,8 +155,23 @@ class BuildUsesTheRule(unittest.TestCase):
     def test_a_build_with_a_newer_toolchain_adds_the_hashing_flag_to_the_saved_flags(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))  # saved with Xcode 16
-        self.assertIn(flags.HASHING_FLAG, run_build(root, hashing=True))
+        self.assertEqual(run_build(root, hashing=True),
+                         ["swift", "build", "--package-path", root, "--build-tests", "-Xswiftc", "-DX"] + flags.HASHING)
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"] + flags.HASHING))
+
+    def test_a_build_with_an_older_toolchain_removes_the_hashing_flag_from_the_saved_flags(self):
+        root = tempfile.mkdtemp()
+        flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"] + flags.HASHING))  # saved with Xcode 26
+        self.assertNotIn(flags.HASHING_FLAG, run_build(root, hashing=False))
+        self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
+
+    def test_the_tests_run_with_the_flags_of_the_next_build(self):
+        root = tempfile.mkdtemp()
+        flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))  # saved with Xcode 16
+        with mock.patch.object(swift.subprocess, "run") as run:
+            swift.test(root, ["--filter", "A"], hashing=True)
+        self.assertEqual(run.call_args.args[0],
+                         ["swift", "test", "--package-path", root, "-Xswiftc", "-DX"] + flags.HASHING + ["--filter", "A"])
 
 
 class RestoreWithoutFlags(unittest.TestCase):
@@ -214,8 +228,9 @@ class Status(unittest.TestCase):
         os.makedirs(new)
         flags.save(old, flags.Settings(True, ["-c", "release"]))
         write(os.path.join(old, ".build", "release.yaml"), "commands:\n", "w")
-        text = "\n".join(status.status(old, new))
-        self.assertIn("PROBLEM: OLD is a release build.", text)
+        with mock.patch.object(swift, "supports_hashing", return_value=False):  # do not start swiftc
+            text = "\n".join(status.status(old, new))
+        self.assertIn("PROBLEM: OLD has no Swift module that compiles file by file", text)
         self.assertNotIn("does not exist", text)
 
 

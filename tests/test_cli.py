@@ -8,6 +8,8 @@ from unittest import mock
 
 from nap import cli, flags, manifest, restore as restore_mod, swift, worktree
 
+from .util import write
+
 
 def run_cli(*argv):
     """Run `nap ARGV`. Return the exit code, stdout and stderr."""
@@ -169,9 +171,10 @@ class NoBuild(unittest.TestCase):
 
     def test_doctor_says_that_a_release_build_can_not_be_checked(self):
         flags.save(self.root, flags.Settings(True, ["-c", "release"]))
+        write(manifest.manifest_path(self.root, "release"), "commands:\n", "w")
         code, out, err = run_cli("doctor", self.root)
         self.assertEqual(code, 2)
-        self.assertIn("%s is a release build" % self.root, err)
+        self.assertIn("%s has no Swift module" % self.root, err)
         self.assertNotIn("do not match", out)
 
     def test_trim_uses_the_saved_configuration(self):
