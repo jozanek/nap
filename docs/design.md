@@ -149,7 +149,8 @@ One more difference between versions: the build record is named after the
 The check is in `nap/compiled.py`, in `fix_hashes`. The same file has the class
 `CompiledModule`: the name, the package name, the build record and the arguments
 hash of one Swift module. `nap doctor` uses the same class, so the two cannot
-disagree about the hash or the record.
+disagree about the hash or the record. The check of the donor build uses it too,
+so no command of nap reads the command line of a Swift module by itself.
 
 For each module, `fix_hashes` computes two hashes:
 

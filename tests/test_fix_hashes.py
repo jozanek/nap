@@ -129,6 +129,32 @@ class FixHashes(unittest.TestCase):
         write(priors_of(new), b"x")
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "unknown option")])
 
+    def test_an_unknown_option_only_in_the_moved_command_line_is_reported(self):
+        # The moved command line reads the response file of OLD. The record already holds the hash of NEW.
+        old, _ = make_root(self.base, "wt-a")
+        new, new_args = make_root(self.base, "wt-b")
+        write(os.path.join(old, ".build", "debug", "M.build", "sources"), "-no-such-option-xyz", "w")
+        write(os.path.join(new, ".build", "debug", "M.build", "sources"), "-DX", "w")
+        write_priors(new, new_args)
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "unknown option")])
+
+    def test_without_a_manifest_in_old_no_name_is_moved(self):
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b")
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        os.unlink(os.path.join(old, ".build", "debug.yaml"))
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "command line changed")])
+
+    def test_a_patched_record_keeps_its_file_time(self):
+        old, old_args = make_root(self.base, "wt-a")
+        new, _ = make_root(self.base, "wt-b")
+        write_priors(old, old_args)
+        self.clone_record(old, new)
+        os.utime(priors_of(new), ns=(1_000_000_000, 1_000_000_000))
+        self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
+        self.assertEqual(os.stat(priors_of(new)).st_mtime_ns, 1_000_000_000)
+
     def test_missing_record(self):
         old, _ = make_root(self.base, "wt-a")
         new, _ = make_root(self.base, "wt-b")

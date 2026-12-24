@@ -1,9 +1,10 @@
 """One compiled Swift module of a build: its name, its package name, its build record and its arguments hash.
 
-All of these come from one command line in the SwiftPM manifest. `load` gives
-the modules of a build. `compare_each` looks at the build record of each one.
-Both `fix_hashes` (for `restore`) and `nap doctor` use it, so they cannot
-disagree about the hash or the record.
+`manifest` knows the format of the SwiftPM manifest. This file knows what the
+command line of a Swift module says. A command of nap does not read it by itself:
+`load` gives the modules of a build. `compare_each` looks at the build record of
+each module. Both `fix_hashes` (for `restore`) and `nap doctor` use it, so they
+cannot disagree about the hash or the record.
 
 `fix_hashes` holds the check that makes a restore safe. See "The check that
 makes it safe" in docs/design.md.
@@ -28,17 +29,18 @@ class CompiledModule:
 
     `name`: the name of the module.
     `package`: the value of `-package-name`, or None.
-    `has_root_name`: is `package` the name of the root package? A dependency can
-    have the same name by chance, so this does not prove that the module belongs
-    to the root package (see "Known gaps" in docs/design.md).
+    `in_root`: does it have a source in a target folder of the root package?
     """
 
-    def __init__(self, argv, root_names=frozenset()):
-        """ARGV is the command line, program first. ROOT_NAMES are the `-package-name`s of the root package."""
+    def __init__(self, argv, in_root=False):
+        """ARGV is the command line, program first."""
         self._swiftc, self._args = argv[0], argv[1:]
         self.name = self._args[self._args.index("-module-name") + 1]
         self.package = _package_name(self._args)
-        self.has_root_name = self.package in root_names
+        self.in_root = in_root
+
+    def has_option(self, option):
+        return option in self._args
 
     @functools.cached_property
     def record(self):
@@ -80,9 +82,11 @@ class CompiledModule:
             return f.read().count(value.encode()) == 1
 
     def replace_in_record(self, old_hash, new_hash):
-        """Replace a hash in the build record. The file time stays."""
+        """Replace a hash that is in the build record exactly once. The file time stays."""
         with open(self.record, "rb") as f:
             data = f.read()
+        if data.count(old_hash.encode()) != 1:
+            raise ValueError("%s does not hold the hash exactly once" % self.record)
         st = os.stat(self.record)
         with open(self.record, "wb") as f:
             f.write(data.replace(old_hash.encode(), new_hash.encode()))
@@ -104,9 +108,8 @@ def _package_name(args):
 
 def load(root, configuration="debug"):
     """The compiled modules in the manifest of ROOT, in its order. Raises `manifest.NoManifest`."""
-    commands = list(manifest.compile_commands_by_root(manifest.manifest_path(root, configuration)))
-    root_names = {_package_name(argv[1:]) for argv, in_root in commands if in_root} - {None}
-    return [CompiledModule(argv, root_names) for argv, _ in commands]
+    commands = manifest.compile_commands(manifest.manifest_path(root, configuration))
+    return [CompiledModule(argv, in_root) for argv, in_root in commands]
 
 
 def compare_each(modules, compare):
@@ -152,9 +155,12 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
         old_packages = {module.name: module.package for module in load(old, configuration)}
     except manifest.NoManifest:
         old_packages = {}
+    modules = load(new, configuration)
+    # A dependency can have one of these names by chance (see "Known gaps" in docs/design.md).
+    root_names = {module.package for module in modules if module.in_root} - {None}
 
     def compare(module):
-        package = old_packages.get(module.name) if module.has_root_name else None
+        package = old_packages.get(module.name) if module.package in root_names else None
         # Compute both hashes before we look at the record. Each of them can find an unknown option.
         mine = module.hash(table)
         theirs = module.hash_moved(table, new, old, package)
@@ -166,4 +172,4 @@ def fix_hashes(old, new, table=None, dry_run=False, configuration="debug"):
             module.replace_in_record(theirs, mine)
         return PATCHED
 
-    return compare_each(load(new, configuration), compare)
+    return compare_each(modules, compare)
