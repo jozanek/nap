@@ -7,7 +7,7 @@ stops, `new` stops before it changes git, and `status` prints it.
 import os
 from typing import List, NamedTuple
 
-from . import flags as flags_mod, manifest, relocate
+from . import compiled, flags as flags_mod, manifest, relocate
 
 # What a finding does to a restore.
 WRONG = "wrong"  # it can not work, or it would change the wrong folder: always stop
@@ -94,18 +94,18 @@ def _new_folder(new):
 
 def _manifest(old, configuration, hashing):
     """The problems of the build in OLD. A restore from it is slow, but not wrong."""
-    problem = _manifest_problem(old, manifest.manifest_path(old, configuration), hashing)
+    problem = _manifest_problem(old, configuration, hashing)
     return [Finding(SLOW, problem)] if problem else []
 
 
-def _manifest_problem(old, path, hashing):
+def _manifest_problem(old, configuration, hashing):
     try:
-        commands = list(manifest.compile_commands(path))
-    except manifest.NoManifest:
-        return "%s does not exist. Build OLD with `nap build %s`." % (path, old)
-    if not commands:
+        modules = compiled.load(old, configuration)
+    except manifest.NoManifest as e:
+        return "%s does not exist. Build OLD with `nap build %s`." % (e.path, old)
+    if not modules:
         return manifest.nothing_to_restore(old)
-    if hashing and any(flags_mod.HASHING_FLAG not in c for c in commands):
+    if hashing and not all(module.has_option(flags_mod.HASHING_FLAG) for module in modules):
         return (
             "OLD was built without %s. Every changed file time would look like a change. "
             "Build OLD again with `nap build %s`." % (flags_mod.HASHING_FLAG, old)

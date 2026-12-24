@@ -6,7 +6,7 @@ import unittest
 
 from nap import compiled
 
-from .util import SWIFTC, add_module, make_root
+from .util import SWIFTC, add_module, make_root, priors_of, read, write, write_priors
 
 
 def compiled_module(*options, ofm="/r/.build/debug/Tiny.build/output-file-map.json"):
@@ -40,17 +40,26 @@ class Record(unittest.TestCase):
 
 class Load(unittest.TestCase):
     def facts(self, root):
-        return [(m.name, m.package, m.has_root_name) for m in compiled.load(root)]
+        return [(m.name, m.package, m.in_root) for m in compiled.load(root)]
 
-    def test_a_module_has_the_root_name_if_its_package_name_is_the_one_of_a_root_module(self):
+    def test_only_a_module_with_a_source_in_a_target_folder_is_in_the_root(self):
         root, _ = make_root(tempfile.mkdtemp(), "wt-a")
         add_module(root, "R", "wt_a", [root + "/.build/debug/R.build/runner.swift"])  # the runner of the tests
         add_module(root, "D", "lib_one", ["/lib-one/Sources/D/D.swift"])
-        self.assertEqual(self.facts(root), [("M", "wt_a", True), ("R", "wt_a", True), ("D", "lib_one", False)])
+        self.assertEqual(self.facts(root), [("M", "wt_a", True), ("R", "wt_a", False), ("D", "lib_one", False)])
 
-    def test_without_package_structure_no_module_has_the_root_name(self):
-        root, _ = make_root(tempfile.mkdtemp(), "wt-a", structure=False)
-        self.assertEqual(self.facts(root), [("M", "wt_a", False)])
+
+class ReplaceInRecord(unittest.TestCase):
+    def test_a_hash_that_is_not_there_exactly_once_is_an_error_and_nothing_is_written(self):
+        root, args = make_root(tempfile.mkdtemp(), "wt-a")
+        h = write_priors(root, args)
+        module, = compiled.load(root)
+        for data in (b"no hash", h.encode() * 2):
+            with self.subTest(data=data[:8]):
+                write(priors_of(root), data)
+                with self.assertRaises(ValueError):
+                    module.replace_in_record(h, "0" * 64)
+                self.assertEqual(read(priors_of(root)), data)
 
 
 if __name__ == "__main__":

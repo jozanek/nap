@@ -64,24 +64,9 @@ def _compile_argv(command):
 
 
 def compile_commands(path):
-    """The command lines (a list of strings, program first) of the Swift module compiles."""
-    for c in read_commands(path):
-        argv = _compile_argv(c)
-        if argv:
-            yield argv
+    """The Swift module compiles, as (command line, does the module belong to the root package?).
 
-
-def nothing_to_restore(name):
-    """What to say if `compile_commands` finds nothing in the build of the folder NAME."""
-    return (
-        "%s has no Swift module that compiles file by file, so a restore saves nothing. A release build is always "
-        "like this. To make a debug build, give all its flags: `nap build %s -- FLAGS` (`-c debug` if it has none)."
-        % (name, name)
-    )
-
-
-def compile_commands_by_root(path):
-    """Every command line of `compile_commands`, as (command line, does the module belong to the root package?).
+    A command line is a list of strings, program first.
 
     The `PackageStructure` command lists the target folders of the root package:
     its inputs that end in `/`. It also lists the output folders of prebuild
@@ -105,6 +90,15 @@ def compile_commands_by_root(path):
         sources = [i for i in c.get("inputs", []) if i.endswith(".swift") and not i.startswith(build)]
         # With no folders, `startswith` is always False.
         yield argv, any(i.startswith(folders) for i in sources)
+
+
+def nothing_to_restore(name):
+    """What to say if `compile_commands` finds nothing in the build of the folder NAME."""
+    return (
+        "%s has no Swift module that compiles file by file, so a restore saves nothing. A release build is always "
+        "like this. To make a debug build, give all its flags: `nap build %s -- FLAGS` (`-c debug` if it has none)."
+        % (name, name)
+    )
 
 
 def link_outputs(path):

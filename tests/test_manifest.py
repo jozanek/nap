@@ -71,7 +71,8 @@ class Manifest(unittest.TestCase):
     def root_modules(self, text):
         with open(self.path, "w") as f:
             f.write(text)
-        return [argv[2] for argv, in_root in manifest.compile_commands_by_root(self.path) if in_root]
+        return [argv[argv.index("-module-name") + 1]
+                for argv, in_root in manifest.compile_commands(self.path) if in_root]
 
     def test_the_root_modules_have_a_source_in_a_target_folder(self):
         # Not found: Dep (another package), Runner (only a generated source), TinyX (its folder only starts
@@ -91,7 +92,9 @@ class Manifest(unittest.TestCase):
     def test_compile_commands_only_return_module_compiles(self):
         found = list(manifest.compile_commands(self.path))
         self.assertEqual(len(found), 1)
-        self.assertEqual(found[0][:3], ["/t/bin/swiftc", "-module-name", "Tiny"])
+        argv, in_root = found[0]
+        self.assertEqual(argv[:3], ["/t/bin/swiftc", "-module-name", "Tiny"])
+        self.assertFalse(in_root)
 
     def test_link_outputs_skip_virtual_nodes(self):
         self.assertEqual(manifest.link_outputs(self.path), ["/r/.build/debug/tiny-cli"])

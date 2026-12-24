@@ -72,7 +72,7 @@ class Hashing(unittest.TestCase):
 
 def compile_args(root):
     """The arguments of `swiftc` for the module `M`, from the manifest of ROOT."""
-    [argv] = manifest.compile_commands(manifest.manifest_path(root))
+    [(argv, _)] = manifest.compile_commands(manifest.manifest_path(root))
     return argv[1:]
 
 
