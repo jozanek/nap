@@ -88,11 +88,7 @@ def _new_folder(new):
     if not problem and not os.path.isdir(new):
         problem = "%s is not a folder. Make the worktree first." % new
     if not problem and os.path.exists(build):
-        # A stopped restore leaves a copy that still has the paths of OLD. A build in it fails.
-        problem = (
-            "%s exists already. Build NEW with `nap build %s`. "
-            "If a restore was stopped there, remove the folder and restore again." % (build, new)
-        )
+        problem = "%s exists already. A restore needs NEW without it. Build NEW with `nap build %s`." % (build, new)
     return [Finding(WRONG, problem)] if problem else []
 
 

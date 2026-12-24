@@ -7,6 +7,7 @@ Run it with:  python3 tests/run_all.py
 """
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -317,6 +318,77 @@ class AnyToolchain(unittest.TestCase):
         self.assertRegex(out, r"Skipping input:.*A\.swift")
         self.assertRegex(out, r"Scheduling changed input.*B\.swift")
         self.assertEqual(run_tool(b), "4")  # 1 + 3: the changed file is in the binary
+
+
+# Runs a restore that kills itself at the step STEP. SIGKILL cannot be caught, so no cleanup runs.
+KILLED_RESTORE = """
+import os, signal, sys
+from nap import restore
+step, old, new = sys.argv[1:]
+
+def kill(*args, **kwargs):
+    os.kill(os.getpid(), signal.SIGKILL)
+
+def half_a_record(path, **kwargs):  # `fix_hashes` calls `os.utime` after it wrote a record
+    os.truncate(path, os.path.getsize(path) // 2)
+    kill()
+
+def in_fix_hashes(*args, **kwargs):
+    restore.os.utime = half_a_record
+    return fix_hashes(*args, **kwargs)
+
+fix_hashes = restore.fix_hashes
+if step == "relocate":
+    restore.relocate.relocate = kill
+elif step == "plan":
+    restore.swift.build_command = kill
+elif step == "hashes":
+    restore.fix_hashes = kill
+elif step == "half a record":
+    restore.fix_hashes = in_fix_hashes
+restore.restore(old, new, log=lambda *_: None)
+"""
+
+
+@unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
+class KilledRestore(unittest.TestCase):
+    """After a kill at any step, the next command works and the result of the build is right."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.base = os.path.realpath(tempfile.mkdtemp())
+        cls.donor = os.path.join(cls.base, "wt-a")
+        write_package(cls.donor)
+        build(cls.donor)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.base, ignore_errors=True)
+
+    def killed(self, step, name):
+        """Kill a restore at STEP. Return the new worktree. Its `B.swift` differs from the one of the donor."""
+        root = os.path.join(self.base, name)
+        write_package(root, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
+        nap = os.path.dirname(os.path.dirname(os.path.abspath(restore.__file__)))
+        r = subprocess.run([sys.executable, "-c", KILLED_RESTORE, step, self.donor, root], cwd=nap)
+        self.assertEqual(r.returncode, -signal.SIGKILL)
+        return root
+
+    def test_before_build_appears_the_restore_can_run_again(self):
+        root = self.killed("relocate", "wt-b")
+        self.assertFalse(os.path.exists(os.path.join(root, ".build")))
+        self.assertEqual({s for _, s in restore.restore(self.donor, root, log=quiet)}, {"patched"})
+        build(root)
+        self.assertEqual(run_tool(root), "4")  # 1 + 3: the changed file is in the binary
+
+    def test_after_build_appears_a_build_works(self):
+        for step, name in (("plan", "wt-c"), ("hashes", "wt-d"), ("half a record", "wt-e")):
+            with self.subTest(step):
+                root = self.killed(step, name)
+                self.assertEqual(flags.load(root), flags.load(self.donor))
+                build(root)
+                self.assertEqual(run_tool(root), "4")
+                self.assertEqual(files_with(self.donor, os.path.join(root, ".build")), 0)
 
 
 @unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
