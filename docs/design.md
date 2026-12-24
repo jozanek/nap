@@ -267,14 +267,19 @@ the paths do not fit.
 nothing, the flags and the manifest are missing too. The advice to build OLD again
 would be wrong. So a problem in check 2 leaves out checks 5 and 6.
 
-**`--force` skips only check 6.** With these problems, a restore is slow but
-correct. The other checks protect the donor, or a restore cannot work without them.
+**Each finding has one effect.** `WRONG`: the restore cannot work, or it would
+change the wrong folder. `SLOW`: the result is correct, but the next build compiles
+too much. `NOTE`: the restore works. `--force` skips only `SLOW`, and this is
+check 6.
+
+**A problem ends with its next step.** An agent acts on these lines, so the skill
+does not repeat the steps. It says only which steps an agent must not do: a change
+of the donor, or a move of the worktree.
 
 **`nap new` checks two times.** The first check runs before git changes, and it
-leaves out check 3, because NEW does not exist yet. For check 7, it takes the
-nearest folder above NEW that exists. Then `restore` checks again. This is not a
-waste: the branch itself can hold a `.build` symlink, and only git can show it.
-`new` gives the toolchain answer to `restore`, so `swiftc` starts only once.
+leaves out checks 3 and 7, because NEW does not exist yet. Then `restore` checks
+again. This is not a waste: the branch itself can hold a `.build` symlink. `new`
+gives the toolchain answer to `restore`, so `swiftc` starts only once.
 
 A symlink can also appear after the checks. So `restore` looks at `.build` in NEW
 again after the copy, before it patches a file.

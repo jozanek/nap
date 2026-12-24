@@ -214,7 +214,8 @@ class BuildProblem(unittest.TestCase):
         os.symlink(os.path.join(self.base, "nowhere"), self.build)
         self.assertEqual(
             relocate.build_problem(self.build, "NEW"),
-            "%s is a symlink. Remove it. If a branch tracks it, remove it from the branch." % self.build,
+            "%s is a symlink. Remove the link, not the folder behind it. "
+            "If a branch tracks the link, remove it from the branch." % self.build,
         )
 
     def test_a_symlink_to_nothing_is_a_problem(self):

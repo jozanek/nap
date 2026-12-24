@@ -9,15 +9,16 @@ from typing import List, NamedTuple
 
 from . import flags as flags_mod, manifest, relocate
 
-PROBLEM = "problem"  # `restore` stops
-WARNING = "warning"  # `restore` goes on
+# What a finding does to a restore.
+WRONG = "wrong"  # it can not work, or it would change the wrong folder: always stop
+SLOW = "slow"  # its result is right, but the next build compiles too much: stop, or go on with --force
+NOTE = "note"  # it works: go on with a warning
 
 
 class Finding(NamedTuple):
-    kind: str
+    effect: str
+    # A WRONG or SLOW text ends with the next step. The skill tells an agent to follow it.
     text: str
-    # Can --force skip this problem? Only if the restore is still correct, but slow.
-    forceable: bool = False
 
 
 class Verdict(NamedTuple):
@@ -26,20 +27,16 @@ class Verdict(NamedTuple):
     findings: List[Finding]
 
     def error(self, force=False):
-        """The text to stop with, or None. It holds every problem that FORCE does not skip."""
-        stop = [f for f in self.findings if f.kind == PROBLEM and not (force and f.forceable)]
+        """The text to stop with, or None. FORCE skips the SLOW findings."""
+        stop = [f for f in self.findings if f.effect == WRONG or (f.effect == SLOW and not force)]
         if not stop:
             return None
         text = "\n".join(f.text for f in stop)
-        return text + "\nUse --force to go on." if all(f.forceable for f in stop) else text
+        return text + "\nUse --force to go on." if all(f.effect == SLOW for f in stop) else text
 
     def warnings(self, force=False):
-        """The texts to warn with. With FORCE, a problem that it skips is a warning."""
-        return [f.text for f in self.findings if f.kind == WARNING or (force and f.forceable)]
-
-
-def _problem(text):
-    return Finding(PROBLEM, text)
+        """The texts to warn with. With FORCE, this includes the SLOW findings."""
+        return [f.text for f in self.findings if f.effect == NOTE or (f.effect == SLOW and force)]
 
 
 def check(old, new, *, hashing, given=None, new_exists=True):
@@ -55,7 +52,7 @@ def check(old, new, *, hashing, given=None, new_exists=True):
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     if old == new:
-        return Verdict([_problem("OLD and NEW are the same folder")])
+        return Verdict([Finding(WRONG, "OLD and NEW are the same folder: %s. Give another folder as NEW." % old)])
     findings = []
     build_findings = _old_build(old)
     findings += build_findings
@@ -63,13 +60,14 @@ def check(old, new, *, hashing, given=None, new_exists=True):
         findings += _new_folder(new)
     problem = relocate.root_problem(old, new)
     if problem:
-        findings.append(_problem(problem))
+        findings.append(Finding(WRONG, problem))
     if not build_findings:
         saved = flags_mod.load(old)
         if saved is None and not given:
-            findings.append(_problem(
+            findings.append(Finding(
+                WRONG,
                 "%s has no saved flags. Build it with `nap build %s`, or give the flags to `nap restore` after `--`."
-                % (old, old)
+                % (old, old),
             ))
         findings += _manifest(old, flags_mod.decide(saved, given, hashing=hashing).configuration, hashing)
     findings += _volumes(old, new)
@@ -79,51 +77,48 @@ def check(old, new, *, hashing, given=None, new_exists=True):
 def _old_build(old):
     build = os.path.join(old, ".build")
     problem = relocate.build_problem(build, "OLD")
-    if problem:
-        return [_problem(problem)]
-    if not os.path.isdir(build):
-        return [_problem("There is no build folder %s. Build OLD with `nap build %s`." % (build, old))]
-    return []
+    if not problem and not os.path.isdir(build):
+        problem = "There is no build folder %s. Build OLD with `nap build %s`." % (build, old)
+    return [Finding(WRONG, problem)] if problem else []
 
 
 def _new_folder(new):
     build = os.path.join(new, ".build")
     problem = relocate.build_problem(build, "NEW")
-    if problem:
-        return [_problem(problem)]
-    if not os.path.isdir(new):
-        return [_problem("%s is not a folder" % new)]
-    if os.path.exists(build):
-        return [_problem("%s exists already. A restore needs NEW without a build folder." % build)]
-    return []
+    if not problem and not os.path.isdir(new):
+        problem = "%s is not a folder. Make the worktree first." % new
+    if not problem and os.path.exists(build):
+        # A stopped restore leaves a copy that still has the paths of OLD. A build in it fails.
+        problem = (
+            "%s exists already. Build NEW with `nap build %s`. "
+            "If a restore was stopped there, remove the folder and restore again." % (build, new)
+        )
+    return [Finding(WRONG, problem)] if problem else []
 
 
 def _manifest(old, configuration, hashing):
     """The problems of the build in OLD. A restore from it is slow, but not wrong."""
-    texts = _manifest_problems(manifest.manifest_path(old, configuration), hashing)
-    return [Finding(PROBLEM, text, forceable=True) for text in texts]
+    problem = _manifest_problem(old, manifest.manifest_path(old, configuration), hashing)
+    return [Finding(SLOW, problem)] if problem else []
 
 
-def _manifest_problems(path, hashing):
+def _manifest_problem(old, path, hashing):
     try:
         commands = list(manifest.compile_commands(path))
     except manifest.NoManifest:
-        return ["%s does not exist. Build OLD first." % path]
+        return "%s does not exist. Build OLD with `nap build %s`." % (path, old)
     if not commands:
-        return [manifest.nothing_to_restore("OLD")]
+        return manifest.nothing_to_restore(old)
     if hashing and any(flags_mod.HASHING_FLAG not in c for c in commands):
-        return ["OLD was built without %s. Every changed file time would look like a change." % flags_mod.HASHING_FLAG]
-    return []
+        return (
+            "OLD was built without %s. Every changed file time would look like a change. "
+            "Build OLD again with `nap build %s`." % (flags_mod.HASHING_FLAG, old)
+        )
+    return None
 
 
 def _volumes(old, new):
-    if not os.path.isdir(old) or _device(old) == _device(new):
+    # `nap new` asks before NEW exists. `restore` asks again when git has made it.
+    if not (os.path.isdir(old) and os.path.isdir(new)) or os.stat(old).st_dev == os.stat(new).st_dev:
         return []
-    return [Finding(WARNING, "the two folders are on different volumes. The clone will use disk space.")]
-
-
-def _device(folder):
-    """The volume of FOLDER. If it does not exist yet, this is the volume of the nearest folder above it."""
-    while not os.path.exists(folder):
-        folder = os.path.dirname(folder)
-    return os.stat(folder).st_dev
+    return [Finding(NOTE, "the two folders are on different volumes. The clone will use disk space.")]

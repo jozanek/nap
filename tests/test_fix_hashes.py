@@ -409,7 +409,7 @@ class ForcedRestore(WithRoots):
         with self.assertRaisesRegex(restore.RestoreError, "copying"):
             self.restore(fail="cp", raw_flags=None, force=True, log=lines.append)
         self.assertEqual(len(warnings_in(lines)), 1, lines)
-        self.assertIn("OLD has no Swift module", lines[0])
+        self.assertIn("%s has no Swift module" % self.old, lines[0])
 
 
 if __name__ == "__main__":

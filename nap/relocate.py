@@ -168,9 +168,9 @@ def root_problem(old_root, new_root):
     """Say why NEW_ROOT can not take the place of OLD_ROOT in a build folder, or return None."""
     old, new = os.fsencode(old_root), os.fsencode(new_root)
     if len(old) != len(new):
-        return "the root paths differ in length (%d and %d bytes). Both must have the same length." % (
-            len(old),
-            len(new),
+        return (
+            "the root paths differ in length (%d and %d bytes). NEW must have a path of the same length as OLD. "
+            "`nap new` makes such a worktree." % (len(old), len(new))
         )
     if len(vbr6_bits(old)) != len(vbr6_bits(new)):
         return (
@@ -183,7 +183,7 @@ def root_problem(old_root, new_root):
 
 _LINK_ADVICE = {
     "OLD": "Use a real folder.",
-    "NEW": "Remove it. If a branch tracks it, remove it from the branch.",
+    "NEW": "Remove the link, not the folder behind it. If a branch tracks the link, remove it from the branch.",
 }
 
 

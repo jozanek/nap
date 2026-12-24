@@ -246,7 +246,7 @@ class NewWorktreePreflight(WithDonor):
         link = git(self.donor, "hash-object", "-w", blob)
         git(self.donor, "update-index", "--add", "--cacheinfo", "120000,%s,.build" % link)
         git(self.donor, "commit", "-q", "-m", "a link")
-        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove it"):
+        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove the link"):
             self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
