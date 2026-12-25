@@ -2,7 +2,7 @@
 import os
 import subprocess
 
-from . import donor, swift
+from . import donor
 
 
 def _git(folder, *args):
@@ -10,13 +10,13 @@ def _git(folder, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def status(old, new):
+def status(toolchain, old, new):
     """Return a list of lines about OLD as a donor for NEW.
 
     A line starts with "PROBLEM:" exactly when `nap restore OLD NEW` would stop because of it.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
-    verdict = donor.check(old, new, hashing=swift.supports_hashing())
+    verdict = donor.check(old, new, hashing=toolchain.supports_hashing())
     lines = [("warning: " if f.effect == donor.NOTE else "PROBLEM: ") + f.text for f in verdict.findings]
     if verdict.error() is None:
         lines.append("ok: `nap restore` can use this donor")

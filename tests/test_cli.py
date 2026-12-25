@@ -6,17 +6,46 @@ import unittest
 
 from unittest import mock
 
-from nap import cli, flags, manifest, restore as restore_mod, swift, worktree
+from nap import cli, flags, manifest, restore as restore_mod, status as status_mod, swift, worktree
+from nap.toolchain import Toolchain, ToolchainError
 
+from .fake_toolchain import FakeToolchain
 from .util import write
 
+TOOLCHAIN = FakeToolchain()
 
-def run_cli(*argv):
+
+def run_cli(*argv, toolchain=TOOLCHAIN):
     """Run `nap ARGV`. Return the exit code, stdout and stderr."""
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        code = cli.main(list(argv))
+        code = cli.main(list(argv), toolchain)
     return code, out.getvalue(), err.getvalue()
+
+
+class GivesTheToolchain(unittest.TestCase):
+    """Each command that needs a toolchain gets the one of `main`, as the first argument."""
+
+    COMMANDS = (
+        (["build", "a"], swift, "build", mock.Mock(returncode=0)),
+        (["test", "a"], swift, "test", mock.Mock(returncode=0)),
+        (["restore", "a", "b"], restore_mod, "restore", []),
+        (["refresh", "a"], worktree, "refresh", 0),
+        (["new", "a", "br"], worktree, "new_worktree", "/p"),
+        (["status", "a", "b"], status_mod, "status", []),
+    )
+
+    def test_a_given_toolchain(self):
+        for argv, module, name, result in self.COMMANDS:
+            with self.subTest(argv=argv), mock.patch.object(module, name, return_value=result) as fake:
+                self.assertEqual(run_cli(*argv)[0], 0)
+                self.assertIs(fake.call_args.args[0], TOOLCHAIN)
+
+    def test_the_real_one_is_the_default(self):
+        for argv, module, name, result in self.COMMANDS:
+            with self.subTest(argv=argv), mock.patch.object(module, name, return_value=result) as fake:
+                self.assertEqual(run_cli(*argv, toolchain=None)[0], 0)
+                self.assertIsInstance(fake.call_args.args[0], Toolchain)
 
 
 class Options(unittest.TestCase):
@@ -35,7 +64,7 @@ class Options(unittest.TestCase):
         ):
             with self.subTest(argv=argv):
                 call = self.restore_call(*argv)
-                self.assertEqual(call.args, ("a", "b", None))
+                self.assertEqual(call.args, (TOOLCHAIN, "a", "b", None))
                 self.assertEqual(
                     call.kwargs,
                     {"build_tests": False, "force": True, "log": cli._log},
@@ -43,7 +72,7 @@ class Options(unittest.TestCase):
 
     def test_restore_flags_after_the_dashes_stay_flags(self):
         call = self.restore_call("restore", "a", "b", "--force", "--", "-Xswiftc", "-DX", "--no-tests")
-        self.assertEqual(call.args, ("a", "b", ["-Xswiftc", "-DX", "--no-tests"]))
+        self.assertEqual(call.args, (TOOLCHAIN, "a", "b", ["-Xswiftc", "-DX", "--no-tests"]))
         self.assertTrue(call.kwargs["force"])
         self.assertIsNone(call.kwargs["build_tests"])  # `--no-tests` came after `--`: it is a swift flag
 
@@ -55,12 +84,12 @@ class Options(unittest.TestCase):
 
     def test_build_no_tests_works_after_the_folder(self):
         call = self.build_call("build", "a", "--no-tests")
-        self.assertEqual(call.args, ("a", None))
+        self.assertEqual(call.args, (TOOLCHAIN, "a", None))
         self.assertFalse(call.kwargs["build_tests"])
 
     def test_build_flags_after_the_dashes(self):
         call = self.build_call("build", "a", "--no-tests", "--", "-Xswiftc", "-DX")
-        self.assertEqual(call.args, ("a", ["-Xswiftc", "-DX"]))
+        self.assertEqual(call.args, (TOOLCHAIN, "a", ["-Xswiftc", "-DX"]))
         self.assertFalse(call.kwargs["build_tests"])
 
     def test_a_failed_build_says_that_the_flags_were_not_saved(self):
@@ -73,7 +102,7 @@ class Options(unittest.TestCase):
         with mock.patch.object(swift, "test", return_value=mock.Mock(returncode=0)) as fake:
             code, _, _ = run_cli("test", "a", "--", "--filter", "X")
         self.assertEqual(code, 0)
-        self.assertEqual(fake.call_args.args, ("a", ["--filter", "X"]))
+        self.assertEqual(fake.call_args.args, (TOOLCHAIN, "a", ["--filter", "X"]))
 
     def test_a_command_without_flags_refuses_the_dashes(self):
         with self.assertRaises(SystemExit) as cm:
@@ -87,13 +116,15 @@ class Errors(unittest.TestCase):
     def test_a_known_error_is_one_line(self):
         for argv, module, name, error in (
             (["restore", "a", "b"], restore_mod, "restore", restore_mod.RestoreError("no good")),
+            (["restore", "a", "b"], restore_mod, "restore", ToolchainError("planning", 1)),
             (["new", "a", "br"], worktree, "new_worktree", worktree.WorktreeError("no good")),
+            (["new", "a", "br"], worktree, "new_worktree", ToolchainError("planning", 1)),
             (["refresh", "a"], worktree, "refresh", worktree.WorktreeError("no good")),
             (["test", "a"], swift, "test", swift.NoFlagsError("no good")),
         ):
-            with self.subTest(argv=argv), mock.patch.object(module, name, side_effect=error):
+            with self.subTest(argv=argv, error=error), mock.patch.object(module, name, side_effect=error):
                 code, _, err = run_cli(*argv)
-                self.assertEqual((code, err), (2, "error: no good\n"))
+                self.assertEqual((code, err), (2, "error: %s\n" % error))
 
     def test_a_system_error_is_one_line(self):
         with mock.patch.object(swift, "build", side_effect=FileNotFoundError(2, "No such file or directory", "swift")):

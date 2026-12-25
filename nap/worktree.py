@@ -84,7 +84,7 @@ def _dirty(folder):
     return git(folder, "status", "--porcelain", "--untracked-files=no")
 
 
-def refresh(donor, remote="origin", branch="main", log=print, build=True):
+def refresh(toolchain, donor, remote="origin", branch="main", log=print):
     """Move DONOR to the latest REMOTE/BRANCH and build it. Return the build's exit code."""
     donor = os.path.realpath(donor)
     _no_dash(remote, "the remote")
@@ -96,9 +96,7 @@ def refresh(donor, remote="origin", branch="main", log=print, build=True):
     # A branch can be checked out in one worktree only, so the donor stays detached.
     git(donor, "checkout", "--detach", "%s/%s" % (remote, branch))
     log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
-    if not build:
-        return 0
-    return swift.build(donor).returncode
+    return swift.build(toolchain, donor).returncode
 
 
 def _undo(donor, path, branch, new_branch, log):
@@ -127,7 +125,7 @@ def _undo(donor, path, branch, new_branch, log):
             log("warning: could not delete the new branch: %s" % e)
 
 
-def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
+def new_worktree(toolchain, donor, branch, base=None, parent=None, force=False, log=print):
     """Make a worktree for BRANCH and restore the donor's build into it. Return its path."""
     donor = os.path.realpath(donor)
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
@@ -140,8 +138,7 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
         raise WorktreeError("%s exists already" % path)
     # The folder does not exist yet. `restore` checks it again when git has made it: the branch can hold
     # a `.build` symlink. It also shows the warnings, so we do not show them here.
-    hashing = swift.supports_hashing()
-    error = donor_mod.check(donor, path, hashing=hashing, new_exists=False).error(force)
+    error = donor_mod.check(donor, path, hashing=toolchain.supports_hashing(), new_exists=False).error(force)
     if error:
         raise WorktreeError(error)
     exists = subprocess.run(
@@ -154,7 +151,7 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
         log("new branch %s at %s in %s" % (branch, start[:10], path))
         git(donor, "worktree", "add", "-b", branch, "--", path, start)
     try:
-        restore_mod.restore(donor, path, force=force, log=log, hashing=hashing)
+        restore_mod.restore(toolchain, donor, path, force=force, log=log)
     except BaseException:
         _undo(donor, path, branch, new_branch=not exists, log=log)
         raise

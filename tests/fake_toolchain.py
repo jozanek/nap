@@ -10,31 +10,16 @@ arguments hash, because it uses nap's own code for it. The tests with real build
 tests with this toolchain and with the real one. If you teach the fake something
 new about SwiftPM, add a test there.
 """
-import json
 import os
 import re
 import subprocess
 import sys
 
-from nap import argshash
-from nap.options import Table
 from nap.toolchain import ToolchainError, clone_command, run_step
 
-SWIFTC = "/t/usr/bin/swiftc"
+from .util import compile_args, module_text, structure_text, write_manifest, write_priors
+
 MODULE = "M"
-
-
-def _build_folder(root):
-    return os.path.join(root, ".build", "debug", MODULE + ".build")
-
-
-def manifest_path(root):
-    return os.path.join(root, ".build", "debug.yaml")
-
-
-def record_path(root):
-    """The build record of the module. swift-driver writes it, and `restore` puts the new hash into it."""
-    return os.path.join(_build_folder(root), "primary.priors")
 
 
 def _package_name(root):
@@ -56,40 +41,17 @@ def _compiler_words(flags):
     return words
 
 
-def compile_args(root, flags):
+def module_args(root, flags):
     """The arguments of `swiftc` for the module. The words after `-Xswiftc` in FLAGS are at the end."""
-    folder = _build_folder(root)
-    return [
-        "-module-name", MODULE,
-        "-output-file-map", folder + "/output-file-map.json",
-        "-incremental", "-c", "@" + folder + "/sources",
-        "-I", root + "/.build/debug/Modules",
-        "-package-name", _package_name(root),
-    ] + _compiler_words(flags)
+    return compile_args(root, MODULE, _package_name(root), _compiler_words(flags))
 
 
-def arguments_hash(root, flags):
-    """The hash that swift-driver would write into the build record of ROOT."""
-    return argshash.compute_hash(Table(), compile_args(root, flags), argshash.swift_driver_path(SWIFTC))
-
-
-def _write(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(data)
-
-
-def _write_manifest(root, flags):
+def _plan(root, flags):
+    """Write the manifest of ROOT. Return the arguments of `swiftc` for the module."""
+    args = module_args(root, flags)
     folder = root + "/Sources/" + MODULE + "/"
-    text = (
-        "commands:\n"
-        '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n'
-        '  "C.%s":\n    tool: shell\n    inputs: %s\n    args: %s\n'
-    ) % (
-        json.dumps([folder, root + "/Package.swift"]),
-        MODULE, json.dumps([folder + MODULE + ".swift"]), json.dumps([SWIFTC] + compile_args(root, flags)),
-    )
-    _write(manifest_path(root), text.encode("utf-8"))
+    write_manifest(root, structure_text(root, [folder]) + module_text(MODULE, args, [folder + MODULE + ".swift"]))
+    return args
 
 
 class FakeToolchain:
@@ -115,26 +77,23 @@ class FakeToolchain:
     def supports_hashing(self):
         return self.hashing
 
-    def build(self, root, flags, build_tests=True, capture=False):
+    def build(self, root, settings, capture=False):
         """Write the manifest and the build record of ROOT. Then ROOT is a good donor."""
-        returncode = self._start("build", root, list(flags), build_tests)
+        returncode = self._start("build", root, settings)
         if returncode == 0:
-            _write_manifest(root, flags)
-            # The record holds a path and a file hash too, as a real one does.
-            _write(record_path(root), b"DDEP\0" + os.fsencode(root) + b"/Sources/M/M.swift\0" + b"f" * 64 + b"\x01"
-                   + arguments_hash(root, flags).encode() + b"\x02tail")
+            write_priors(root, _plan(root, settings.flags), MODULE)
         return subprocess.CompletedProcess(["swift", "build"], returncode, stdout="", stderr="")
 
     def test(self, root, args, capture=False):
         returncode = self._start("test", root, list(args))
         return subprocess.CompletedProcess(["swift", "test"], returncode, stdout="", stderr="")
 
-    def plan(self, root, flags, build_tests=True):
+    def plan(self, root, settings):
         """Write the manifest of ROOT, and no build record."""
-        returncode = self._start("plan", root, list(flags), build_tests)
+        returncode = self._start("plan", root, settings)
         if returncode != 0:
             raise ToolchainError("planning the build in %s" % root, returncode)
-        _write_manifest(root, flags)
+        _plan(root, settings.flags)
 
     def clone(self, source, target):
         """Run the real command on macOS. Other systems have no `cp -c`, so make a normal copy there."""

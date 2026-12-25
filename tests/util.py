@@ -3,6 +3,8 @@ import os
 import subprocess
 
 from nap import argshash
+from nap.flags import HASHING_FLAG
+from nap.manifest import manifest_path
 from nap.options import Table
 
 TABLE = Table()
@@ -49,21 +51,37 @@ def copy(src, dst):
     write(dst, read(src))
 
 
-def module_command(root, module, package, sources, extra=()):
-    """The manifest text of a module compile in ROOT, and its arguments."""
+# A made-up build. `FakeToolchain` writes its files with these helpers too.
+
+
+def compile_args(root, module, package, extra=()):
+    """The arguments of `swiftc` for a module compile in ROOT. The words in EXTRA are at the end."""
     build = os.path.join(root, ".build", "debug", module + ".build")
-    os.makedirs(build)
-    args = [
+    return [
         "-module-name", module,
         "-output-file-map", build + "/output-file-map.json",
         "-incremental", "-c", "@" + build + "/sources",
         "-I", root + "/.build/debug/Modules",
         "-package-name", package,
-        "-enable-incremental-file-hashing",
     ] + list(extra)
-    text = '  "C.%s":\n    tool: shell\n    inputs: %s\n    args: %s\n' % (
+
+
+def module_text(module, args, sources):
+    """The manifest text of a module compile."""
+    return '  "C.%s":\n    tool: shell\n    inputs: %s\n    args: %s\n' % (
         module, json.dumps(sources), json.dumps([SWIFTC] + args))
-    return text, args
+
+
+def structure_text(root, folders):
+    """The manifest text of `PackageStructure`. It lists the target folders FOLDERS."""
+    inputs = list(folders) + [root + "/Package.swift"]
+    return '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(inputs)
+
+
+def write_manifest(root, commands):
+    """Write a new manifest for ROOT with the text COMMANDS."""
+    os.makedirs(os.path.join(root, ".build"), exist_ok=True)
+    write(manifest_path(root), "commands:\n" + commands, "w")
 
 
 def make_root(base, name, extra=(), structure=True, folders=()):
@@ -72,20 +90,20 @@ def make_root(base, name, extra=(), structure=True, folders=()):
     FOLDERS are more folders that `PackageStructure` lists.
     """
     root = os.path.join(base, name)
+    args = compile_args(root, "M", PACKAGE_NAMES[name], [HASHING_FLAG] + list(extra))
     # One source in the target folder is enough. The other one is generated, like `resource_bundle_accessor.swift`.
-    text, args = module_command(root, "M", PACKAGE_NAMES[name],
-                                [root + "/Sources/M/M.swift", root + "/.build/debug/M.build/derived.swift"], extra)
-    if structure:
-        inputs = [root + "/Sources/M/"] + list(folders) + [root + "/Package.swift"]
-        text = '  "PackageStructure":\n    tool: package-structure-tool\n    inputs: %s\n' % json.dumps(inputs) + text
-    write(os.path.join(root, ".build", "debug.yaml"), "commands:\n" + text, "w")
+    sources = [root + "/Sources/M/M.swift", root + "/.build/debug/M.build/derived.swift"]
+    structure_command = structure_text(root, [root + "/Sources/M/"] + list(folders)) if structure else ""
+    write_manifest(root, structure_command + module_text("M", args, sources))
+    os.makedirs(os.path.dirname(priors_of(root)))
     return root, args
 
 
 def add_module(root, module, package, sources):
     """Add a module compile to the manifest of ROOT. Return its arguments."""
-    text, args = module_command(root, module, package, sources)
-    write(os.path.join(root, ".build", "debug.yaml"), text, "a")
+    args = compile_args(root, module, package, [HASHING_FLAG])
+    write(manifest_path(root), module_text(module, args, sources), "a")
+    os.makedirs(os.path.dirname(priors_of(root, module)))
     return args
 
 
@@ -93,8 +111,15 @@ def priors_of(root, module="M"):
     return os.path.join(root, ".build", "debug", module + ".build", "primary.priors")
 
 
+def arguments_hash(args):
+    """The hash that swift-driver would write into the build record for ARGS."""
+    return argshash.compute_hash(TABLE, args, argshash.swift_driver_path(SWIFTC))
+
+
 def write_priors(root, args, module="M"):
-    """A build record: some bytes, a file hash, and the arguments hash."""
-    h = argshash.compute_hash(TABLE, args, argshash.swift_driver_path(SWIFTC))
-    write(priors_of(root, module), b"DDEP\x00" + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
+    """A build record: some bytes, a path, a file hash, and the arguments hash. Return the arguments hash."""
+    h = arguments_hash(args)
+    source = os.fsencode(root) + b"/Sources/M/M.swift\x00"
+    os.makedirs(os.path.dirname(priors_of(root, module)), exist_ok=True)
+    write(priors_of(root, module), b"DDEP\x00" + source + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
     return h
