@@ -7,7 +7,7 @@ import time
 import unittest
 
 from nap import cli, worktree
-from nap.cargo import build, project, restore, trim
+from nap.cargo import build, idle, project, restore, trim
 
 from . import cargo_sample as sample
 from .util import git, hide_cargo_settings, read, warnings_in, write
@@ -165,6 +165,34 @@ class TrimTest(CargoCase):
         start = time.time()
         sample.cargo(self.new, *TEST)
         self.assertTrue(self.reused_objects(self.new, start))
+
+
+class TrimIdleTest(CargoCase):
+    def trim_idle(self, full_after):
+        """Trim each worktree that no build uses at this moment. Return the texts by the folder name."""
+        results = idle.trim_idle(self.donor, 0, full_after, log=self.lines.append)
+        return {os.path.basename(result.root): result.text for result in results}
+
+    def test_after_both_trims_cargo_compiles_nothing(self):
+        build.build(self.donor, list(TEST), log=self.lines.append)
+        used, new = (worktree.new_worktree(self.donor, name, log=self.lines.append) for name in ("used", "new"))
+        self.edit(used)
+        sample.cargo(used, *TEST)
+        for full_after, end in ((3600, "MiB freed, the incremental data stays"), (0, "MiB freed")):
+            with self.subTest(end):
+                texts = self.trim_idle(full_after)
+                self.assertTrue(texts["used"].endswith(end), texts)
+                self.assertEqual(texts["new"], "skipped, it has no build of its own yet")
+                self.assertEqual(texts[os.path.basename(self.donor)], "skipped, it is the donor")
+                self.assertEqual(sample.compiled(used, *TEST), set())
+                # A cargo command that compiles nothing is no new build.
+                self.assertEqual(self.trim_idle(full_after)["used"], "skipped, it is trimmed already")
+        self.assertEqual(warnings_in(self.lines), [])
+        # The worktree that had no build can still use the work of the donor.
+        self.edit(new)
+        start = time.time()
+        self.assertEqual(sample.compiled(new, *TEST), {"app", "helper"})
+        self.assertTrue(self.reused_objects(new, start))
 
 
 class RefreshTest(CargoCase):

@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 
 from nap import donor, status
-from nap.cargo import build, project, restore
+from nap.cargo import build, idle, project, restore
 from nap.restore import RestoreError
 
 from . import cargo_fake as fake
@@ -198,8 +198,11 @@ class Files(WithFolders):
             thread.start()
             self.assertTrue(waiting.wait(10))
             self.assertFalse(os.path.exists(os.path.join(self.new, "target")))
+            put(os.path.join(self.old, "target", "debug", "incremental", "app-1", "s-1", "dep-graph.bin"), "new")
         thread.join(10)
         self.assertTrue(self.target(self.new))
+        # The file from the end of that build is not a build in NEW.
+        self.assertIsNone(idle.last_build(os.path.join(self.new, "target")))
 
 
 class Failure(WithFolders):

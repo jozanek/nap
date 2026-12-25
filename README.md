@@ -289,6 +289,7 @@ cargo test                                      # run this in ~/work/my-branch, 
 nap trim ~/work/my-branch --keep-incremental    # before a break: smaller, and the next build is as fast
 nap trim ~/work/my-branch                       # when the work is finished: as small as possible
 nap refresh ~/work/donor                        # move the donor to the latest main and build it again
+nap trim-idle ~/work/donor                      # trim all worktrees that nobody uses now
 ```
 
 If another tool made the worktree, run `nap restore ~/work/donor WORKTREE` before the
@@ -301,9 +302,27 @@ first cargo command.
 | `new DONOR BRANCH` | Make a worktree at the donor's commit and restore the build into it. The options `--base` and `--parent` work too. |
 | `refresh DONOR` | Move the donor to the latest commit of the main branch, and run its saved commands. |
 | `trim ROOT [--keep-incremental] [--dry-run]` | Delete the incremental data and the object files that no program uses, and compress the rest. |
+| `trim-idle DONOR [--idle MINUTES] [--full-after HOURS] [--dry-run]` | Trim all worktrees of the repository that nobody uses now, also the main one, but not DONOR. 30 minutes after the last build, it does the same as `trim --keep-incremental`. 24 hours after it, or with less than 1 GiB free on the disk, it does the same as `trim`. |
 | `status OLD NEW` | Check that OLD is a good donor for NEW. |
 
 `test` and `doctor` are only for Swift packages.
+
+### Trim idle worktrees automatically
+
+`nap` does not start `trim-idle` by itself. Let a scheduler start it, for example every
+30 minutes. These points make that safe:
+
+- It skips a worktree where cargo or `nap` runs, and it does not wait.
+- It skips a worktree that is trimmed already, and one that has no build of its own yet.
+- It runs with a low priority. A build that starts during the trim of its own worktree
+  waits for the end of that trim. In our tests, this was 19 seconds at most.
+- The exit code is 1 if a trim failed. The other worktrees are trimmed anyway.
+
+Only a build counts as use. If you run a program or tests and cargo compiles nothing, the
+worktree is idle. This does no harm: the programs stay, and cargo still compiles nothing.
+
+**Give it the real donor.** `trim-idle` trims every other worktree. A donor without
+incremental data makes the first build in the next worktrees slower.
 
 ### Results for cargo
 
@@ -328,6 +347,17 @@ steps only once, so small differences mean nothing.
 
 After both trims, cargo compiled nothing. 1,695 tests gave the same results in the donor
 and in a trimmed worktree.
+
+We also measured `trim-idle` in two projects, with worktrees that had a small edit and a
+build. Plain cargo used `line-tables-only` too. For the test, we made both times shorter.
+The numbers are the own data of one worktree. The donor comes on top, one time for all
+worktrees.
+
+| | Command line tool | Server |
+|---|---|---|
+| Plain cargo | 2,490 MiB | 7,399 MiB |
+| After 30 minutes without a build | 80% less | 82% less |
+| After 24 hours without a build | 94% less | 88% less |
 
 ### Limits for cargo
 

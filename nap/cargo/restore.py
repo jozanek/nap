@@ -105,9 +105,10 @@ def restore(old, new, force=False, log=print):
 def _clone(old, clone, log):
     """Clone the build of OLD to the new folder CLONE. Wait until no other command writes in OLD."""
     target = os.path.join(old, project.TARGET)
-    os.mkdir(clone)
-    apfs.copy_marks(target, clone)
     with project.locked([old] + project.cargo_locks(target), exclusive=False, log=log):
+        # `idle.last_build` needs this order: the folder is newer than all files that OLD has now.
+        os.mkdir(clone)
+        apfs.copy_marks(target, clone)
         for profile in project.profiles(target):
             folder = os.path.join(clone, os.path.relpath(profile, target))
             os.makedirs(folder)

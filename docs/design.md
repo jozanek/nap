@@ -493,6 +493,30 @@ no data of their own. Our first count missed 94 MiB in this way.
 shared. In a new worktree, the incremental data of the donor is such a file, and
 `trim` counts it. In our measurement the error was 1%.
 
+### When a worktree is idle
+
+`trim-idle` looks for the newest file that cargo or rustc wrote in `target`. Its age is
+the time since the last build. No other program has to tell nap anything, so this also
+works for a worktree that nap did not make.
+
+**A new worktree is not idle.** `restore` keeps the file times of the donor, and it makes
+the folder `target` after the last of these files. So if no file is newer than the
+folder, cargo has not built there. Such a worktree has almost no data of its own. A full
+trim would only delete its incremental data, and make its first build slow.
+
+**We hold the locks of cargo while we look.** Then no build can start between the look
+and the trim. `trim-idle` never waits for a lock. If a build has it, the worktree is in use.
+
+**`target/nap-idle.json` says what is done.** It holds the time of the last build and the
+kind of the trim. Some files do not get smaller, and without this file each run would
+compress them again. After a full trim, we look for the newest file again, because it can
+be in the incremental data that is gone.
+
+**On a full disk, the incremental data goes at once.** `ditto` writes the compressed copy
+before nap deletes the file. In our test on a volume with no free space, the trim that
+keeps the incremental data failed at its first step. The full one worked, because it
+deletes first. So with less than 1 GiB free, `trim-idle` does the full trim.
+
 ### Known gaps
 
 - **A dependency that uses its output folder later.** A dependency can keep the

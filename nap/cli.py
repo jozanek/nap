@@ -1,10 +1,12 @@
 import argparse
+import os
 import shlex
 import sys
 
 from . import __version__, compiled, doctor as doctor_mod, flags as flags_mod, manifest, options
 from . import restore as restore_mod, status as status_mod, swift, trim as trim_mod, worktree
-from .cargo import build as cargo_build, project as cargo_project, restore as cargo_restore, trim as cargo_trim
+from .cargo import build as cargo_build, idle as cargo_idle, project as cargo_project, restore as cargo_restore
+from .cargo import trim as cargo_trim
 
 
 def _split_at_dashes(argv):
@@ -129,6 +131,20 @@ def cmd_trim(args):
     return 0
 
 
+def cmd_trim_idle(args):
+    if not cargo_project.is_project(args.donor):
+        raise cargo_project.CargoError("`nap trim-idle` is for cargo projects.")
+    os.nice(10)  # A build that runs at the same time is more important.
+    freed, code = 0, 0
+    for result in cargo_idle.trim_idle(args.donor, idle=args.idle * 60, full_after=args.full_after * 3600,
+                                       dry_run=args.dry_run, log=_log):
+        _log("%s%s: %s" % ("warning: " if result.failed else "", result.root, result.text))
+        freed += result.freed
+        code = 1 if result.failed else code
+    _log(("at least %.1f MiB would be freed" if args.dry_run else "%.1f MiB freed") % (freed / 2**20))
+    return code
+
+
 def cmd_status(args):
     for line in status_mod.status(args.old, args.new):
         print(line)
@@ -216,6 +232,20 @@ def main(argv=None):
     sp.add_argument("--keep-incremental", action="store_true",
                     help="cargo: keep the incremental data. Use this for a donor, and for a worktree in use.")
     sp.set_defaults(func=cmd_trim)
+
+    sp = sub.add_parser(
+        "trim-idle",
+        help="cargo: trim all worktrees of the repository that nobody uses now, but not the donor",
+        epilog="A worktree is in use as long as cargo writes files in its build folder. The command does not wait for a "
+               "build that runs, and it skips a worktree that is trimmed already. So you can run it every few minutes.",
+    )
+    sp.add_argument("donor", help="the donor worktree. nap does not trim it.")
+    sp.add_argument("--idle", type=float, default=30, metavar="MINUTES",
+                    help="trim a worktree this long after its last build, and keep the incremental data (default: 30)")
+    sp.add_argument("--full-after", type=float, default=24, metavar="HOURS",
+                    help="this long after its last build, delete the incremental data too (default: 24)")
+    sp.add_argument("--dry-run", action="store_true")
+    sp.set_defaults(func=cmd_trim_idle)
 
     sp = sub.add_parser("status", help="tell how good OLD is as a donor for NEW")
     sp.add_argument("old")

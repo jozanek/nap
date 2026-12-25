@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from nap import cli, flags, manifest, restore as restore_mod, swift, worktree
-from nap.cargo import build as cargo_build, restore as cargo_restore, trim as cargo_trim
+from nap.cargo import build as cargo_build, idle as cargo_idle, restore as cargo_restore, trim as cargo_trim
 
 from .util import put, write
 
@@ -107,6 +107,7 @@ class CargoProject(unittest.TestCase):
         os.remove(os.path.join(self.root, "Cargo.toml"))
         code, _, err = run_cli("trim", self.root, "--keep-incremental")
         self.assertEqual((code, err), (2, "error: `--keep-incremental` does nothing for a Swift package.\n"))
+        self.assertEqual(run_cli("trim-idle", self.root), (2, "", "error: `nap trim-idle` is for cargo projects.\n"))
 
     def test_build_gives_the_command_to_cargo(self):
         for argv, command in ((["--", "test", "--no-run"], ["test", "--no-run"]), ([], [])):
@@ -132,6 +133,33 @@ class CargoProject(unittest.TestCase):
             code, out, _ = run_cli("trim", self.root, "--keep-incremental", "--dry-run")
         self.assertEqual((code, out.splitlines()), (0, cargo_trim.report(savings, dry_run=True)))
         fake.assert_called_once_with(self.root, keep_incremental=True, dry_run=True, log=cli._log)
+
+    def trim_idle(self, *argv, results=()):
+        with mock.patch.object(cargo_idle, "trim_idle", return_value=results) as fake, \
+                mock.patch.object(os, "nice") as nice:  # it would slow down the other tests
+            result = run_cli("trim-idle", self.root, *argv)
+        nice.assert_called_once_with(10)
+        return result, fake.call_args
+
+    def test_trim_idle_shows_a_line_for_each_worktree(self):
+        good = [cargo_idle.Result("/w/a", "2.0 MiB freed", 2 * 2**20), cargo_idle.Result("/w/b", "skipped, x")]
+        self.assertEqual(self.trim_idle(results=good)[0],
+                         (0, "/w/a: 2.0 MiB freed\n/w/b: skipped, x\n2.0 MiB freed\n", ""))
+        # A program that starts this command regularly must see the failure.
+        bad = [cargo_idle.Result("/w/c", "the trim failed: x", failed=True)] + good
+        code, out, err = self.trim_idle("--dry-run", results=bad)[0]
+        self.assertEqual((code, err), (1, "warning: /w/c: the trim failed: x\n"))
+        self.assertTrue(out.endswith("at least 2.0 MiB would be freed\n"))
+
+    def test_trim_idle_gets_the_times_in_seconds(self):
+        for argv, idle, full_after, dry_run in (
+            ([], 30 * 60, 24 * 3600, False),
+            (["--idle", "5", "--full-after", "0.5", "--dry-run"], 5 * 60, 1800, True),
+        ):
+            with self.subTest(argv=argv):
+                call = self.trim_idle(*argv)[1]
+                self.assertEqual(call, mock.call(
+                    self.root, idle=idle, full_after=full_after, dry_run=dry_run, log=cli._log))
 
 
 class Errors(unittest.TestCase):

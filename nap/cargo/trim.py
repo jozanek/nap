@@ -7,7 +7,7 @@ Steps:
 3. Compress the large files that no other worktree shares. Their bytes stay equal.
 
 For a donor, and for a worktree that you still work in, leave out step 1
-(`keep_incremental`).
+(`keep_incremental`). `idle.py` does this for all worktrees of a repository.
 """
 import collections
 import concurrent.futures
@@ -45,19 +45,29 @@ class _Data(NamedTuple):
 def trim(root, keep_incremental=False, dry_run=False, log=print):
     """Trim the build of ROOT. Return one Saving for each step."""
     target = os.path.join(os.path.realpath(root), project.TARGET)
-    profiles = project.profiles(target)
-    if not profiles:
+    if not project.profiles(target):
         raise project.CargoError("There is no cargo build in %s." % target)
-    savings = []
     with project.locked(project.cargo_locks(target), exclusive=True, log=log):
-        data = _scan(profiles)
-        if not keep_incremental:
-            saving, data = _delete_incremental(profiles, data, dry_run)
-            savings.append(saving)
-        saving, data = _delete_unused_objects(data, dry_run)
+        return trim_locked(target, keep_incremental, dry_run, log)
+
+
+def trim_locked(target, keep_incremental, dry_run, log):
+    """The work of `trim`, for a caller that holds the locks of the folder TARGET as a writer."""
+    profiles = project.profiles(target)
+    savings = []
+    data = _scan(profiles)
+    if not keep_incremental:
+        saving, data = _delete_incremental(profiles, data, dry_run)
         savings.append(saving)
-        savings.append(_compress(data, target, dry_run, log))
+    saving, data = _delete_unused_objects(data, dry_run)
+    savings.append(saving)
+    savings.append(_compress(data, target, dry_run, log))
     return savings
+
+
+def freed(savings):
+    """The bytes that the disk got back. After a dry run, this is without the compression."""
+    return sum(before - after for _, before, after in savings if after is not None)
 
 
 def report(savings, dry_run=False):
@@ -66,15 +76,14 @@ def report(savings, dry_run=False):
     for what, before, after in savings:
         now = "?" if after is None else "%.1f" % (after / 2**20)
         lines.append("%-20s %8.1f MiB -> %s MiB" % (what, before / 2**20, now))
-    freed = sum(before - after for _, before, after in savings if after is not None)
-    lines.append(("at least %.1f MiB would be freed" if dry_run else "%.1f MiB freed") % (freed / 2**20))
+    lines.append(("at least %.1f MiB would be freed" if dry_run else "%.1f MiB freed") % (freed(savings) / 2**20))
     return lines
 
 
 def _scan(profiles):
     inodes = {}
     for profile in profiles:
-        for path in _cargo_files(profile):
+        for path in cargo_files(profile):
             st = os.lstat(path)
             if stat.S_ISREG(st.st_mode) and st.st_size:
                 inodes.setdefault(st.st_ino, (st, []))[1].append(path)
@@ -94,7 +103,7 @@ def _scan(profiles):
     return data
 
 
-def _cargo_files(profile):
+def cargo_files(profile):
     """The files in the folder PROFILE that cargo and rustc write."""
     with os.scandir(profile) as entries:
         yield from [entry.path for entry in entries if entry.is_file(follow_symlinks=False)]

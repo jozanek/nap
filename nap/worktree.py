@@ -31,6 +31,13 @@ def git(folder, *args):
     return r.stdout.strip()
 
 
+def folders(folder):
+    """The folders of all worktrees of the repository of FOLDER. git also lists a worktree whose folder is gone."""
+    lines = git(folder, "worktree", "list", "--porcelain").split("\n")
+    paths = [os.path.realpath(line[len("worktree "):]) for line in lines if line.startswith("worktree ")]
+    return [path for path in paths if os.path.isdir(path)]
+
+
 def _no_dash(value, what):
     """Refuse a value that git could read as an option."""
     if value.startswith("-"):
