@@ -1,16 +1,18 @@
 import contextlib
 import io
 import os
+import shutil
 import tempfile
 import unittest
 
 from unittest import mock
 
 from nap import cli, flags, manifest, restore as restore_mod, status as status_mod, swift, worktree
+from nap.cargo import build as cargo_build, restore as cargo_restore, trim as cargo_trim
 from nap.toolchain import Toolchain, ToolchainError
 
 from .fake_toolchain import FakeToolchain
-from .util import write
+from .util import put, write
 
 TOOLCHAIN = FakeToolchain()
 
@@ -108,6 +110,57 @@ class Options(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             run_cli("status", "a", "b", "--", "-DX")
         self.assertEqual(cm.exception.code, 2)
+
+
+class CargoProject(unittest.TestCase):
+    """The same commands work for a cargo project. The cargo part does the work, and Swift is never asked."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        put(os.path.join(self.root, "Cargo.toml"))
+
+    def test_what_is_only_for_swift_is_refused(self):
+        for argv, error in (
+            (["test", self.root], "`nap test` is for Swift packages. Run `cargo test` in %s." % self.root),
+            (["doctor", self.root], "`nap doctor` is for Swift packages."),
+            (["build", self.root, "--no-tests"], "`--no-tests` does nothing for a cargo project."),
+            (["restore", self.root, "b", "--no-tests"], "`--no-tests` does nothing for a cargo project."),
+            (["restore", self.root, "b", "--", "-DX"], "a flag after `--` does nothing for a cargo project."),
+            (["trim", self.root, "--configuration", "debug"], "`--configuration` does nothing for a cargo project."),
+        ):
+            with self.subTest(argv[0]):
+                self.assertEqual(run_cli(*argv), (2, "", "error: %s\n" % error))
+
+    def test_what_is_only_for_cargo_is_refused(self):
+        os.remove(os.path.join(self.root, "Cargo.toml"))
+        code, _, err = run_cli("trim", self.root, "--keep-incremental")
+        self.assertEqual((code, err), (2, "error: `--keep-incremental` does nothing for a Swift package.\n"))
+
+    def test_build_gives_the_command_to_cargo(self):
+        for argv, command in ((["--", "test", "--no-run"], ["test", "--no-run"]), ([], [])):
+            with mock.patch.object(cargo_build, "build", return_value=0) as fake:
+                self.assertEqual(run_cli("build", self.root, *argv)[0], 0)
+            fake.assert_called_once_with(self.root, command, log=cli._log)
+
+    def test_restore_and_new_name_the_commands_of_the_donor(self):
+        # Only the same features and the same profile use the build of the donor again.
+        put(os.path.join(self.root, "target", "nap.json"),
+            '{"commands": [["test", "--no-run"], ["clippy", "--features", "a b"]], "wrapper": true}')
+        advice = ("Now run cargo in %s.\nThe donor has the build of these commands:\n"
+                  "  cargo test --no-run\n  cargo clippy --features 'a b'\n" % self.root)
+        with mock.patch.object(cargo_restore, "restore") as fake:
+            self.assertEqual(run_cli("restore", self.root, self.root, "--force"), (0, advice, ""))
+        fake.assert_called_once_with(self.root, self.root, force=True, log=cli._log)
+        with mock.patch.object(worktree, "new_worktree", return_value=self.root):
+            self.assertEqual(run_cli("new", self.root, "br"), (0, "Created worktree: %s\n%s" % (self.root, advice), ""))
+
+    def test_trim_shows_the_savings(self):
+        savings = [cargo_trim.Saving("compressed files", 3 * 2**20, 2**20)]
+        with mock.patch.object(cargo_trim, "trim", return_value=savings) as fake:
+            code, out, _ = run_cli("trim", self.root, "--keep-incremental", "--dry-run")
+        self.assertEqual((code, out.splitlines()), (0, cargo_trim.report(savings, dry_run=True)))
+        fake.assert_called_once_with(self.root, keep_incremental=True, dry_run=True, log=cli._log)
 
 
 class Errors(unittest.TestCase):

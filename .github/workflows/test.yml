@@ -21,8 +21,9 @@ jobs:
         run: |
           swift --version
           xcodebuild -version
+          cargo --version
           python3 --version
       - name: Fast tests
         run: python3 -m unittest discover -s tests -t .
-      - name: All tests (real Swift builds and git)
+      - name: All tests (real Swift and cargo builds and git)
         run: python3 tests/run_all.py

@@ -1,0 +1,73 @@
+#!/bin/bash
+# cargo starts this script in place of rustc, if `build.rustc-wrapper` names it:
+#
+#     nap-rustc RUSTC ARGS...                  (cargo build, cargo test)
+#     nap-rustc CLIPPY-DRIVER RUSTC ARGS...    (cargo clippy)
+#
+# rustc drops its incremental data when an option changed, and its options hold
+# the path of the worktree. So a new worktree could not use the data of the donor.
+# For the crates of the worktree, this script hides that path:
+#
+# 1. `--out-dir` gets a relative path.
+# 2. `-Zremap-cwd-prefix=.` tells rustc to write `.` for the current folder.
+#    This option is unstable, so stable Rust needs RUSTC_BOOTSTRAP=1 for it.
+#    `-Zallow-features=` keeps all unstable language features off.
+# 3. The program of an integration test (a file in a `tests` folder) gets no
+#    `-C incremental`. That data is large, and it saves little time. For clippy
+#    and `cargo check`, it is small and saves more time, so it stays.
+#
+# Every other call goes to rustc without a change. See docs/design.md.
+
+here=$(pwd -P)
+
+out_dir=     # the position of its value
+incremental= # the position of its value
+is_test=
+in_tests=
+is_program= # clippy and `cargo check` do not link
+position=0
+for arg do
+  position=$((position + 1))
+  case $arg in
+    --test) is_test=1 ;;
+    tests/*.rs | */tests/*.rs) in_tests=1 ;;
+    --emit=*link*) is_program=1 ;;
+    --out-dir)
+      # cargo starts rustc in the root of the workspace for the crates in it, and in the
+      # folder of the package for all others. Only the root holds the output folder.
+      out_dir=$((position + 1))
+      [[ ${!out_dir} == "$here"/* ]] || exec "$@"
+      ;;
+    incremental=/*)
+      # The last option that we need. After it, cargo names the folder of each
+      # dependency. bash would need 10 ms to read 400 of them.
+      incremental=$position
+      break
+      ;;
+  esac
+done
+[[ $out_dir ]] || exec "$@"
+
+features=-Zallow-features=
+case $RUSTC_BOOTSTRAP in
+  "")
+    # The path of rustc is the last word before the options.
+    for arg do
+      [[ $arg == -* ]] && break
+      rustc=$arg
+    done
+    case $("$rustc" --version) in
+      *-nightly* | *-dev*) features= ;;
+      *) export RUSTC_BOOTSTRAP=1 ;;
+    esac
+    ;;
+  1) features= ;; # the project uses unstable features on stable Rust
+  *) exec "$@" ;; # only for some crates: we cannot tell if rustc accepts `-Z` for this one
+esac
+
+value=${!out_dir}
+set -- "${@:1:out_dir-1}" "${value#"$here"/}" "${@:out_dir+1}"
+if [[ $is_test && $in_tests && $is_program && $incremental ]]; then
+  set -- "${@:1:incremental-2}" "${@:incremental+1}" # without `-C` and its value
+fi
+exec "$@" -Zremap-cwd-prefix=. $features

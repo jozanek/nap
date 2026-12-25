@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "nap"
 version = "0.3.0"
-description = "Reuse a SwiftPM build folder in another git worktree"
+description = "Reuse a SwiftPM or cargo build folder in another git worktree"
 readme = "README.md"
 license = {text = "0BSD"}
 requires-python = ">=3.9"
@@ -15,7 +15,8 @@ dependencies = []
 nap = "nap.cli:main"
 
 [tool.setuptools]
-packages = ["nap"]
+packages = ["nap", "nap.cargo"]
 
 [tool.setuptools.package-data]
 nap = ["data/*.json"]
+"nap.cargo" = ["nap-rustc"]

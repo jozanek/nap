@@ -1,9 +1,10 @@
-"""What nap needs from the Mac: the Swift toolchain, and the clone of a folder.
+"""What nap needs from the Mac for a Swift package: the Swift toolchain, and the clone of a folder.
 
 The functions that need it get a `Toolchain` as a parameter. The fast tests give
 them another one, `tests/fake_toolchain.py`, so they need no Swift and no macOS.
 
-`git` is not here. It runs on every machine, so the tests use the real one.
+`git` is not here. It runs on every machine, so the tests use the real one. The
+cargo part (`cargo/`) does not use this file. It starts cargo and clones files itself.
 """
 import os
 import subprocess

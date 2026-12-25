@@ -6,11 +6,13 @@ import unittest
 from unittest import mock
 
 from nap import doctor, flags, restore, swift, worktree
+from nap.cargo import build as cargo_build, restore as cargo_restore
 from nap.manifest import manifest_path
 from nap.toolchain import ToolchainError
 
+from . import cargo_fake
 from .fake_toolchain import FakeToolchain
-from .util import git, warnings_in, write
+from .util import git, hide_cargo_settings, put, warnings_in, write
 
 BUILT = flags.Settings(True, flags.HASHING)  # the settings of a donor that `nap build` made with no flags
 
@@ -262,6 +264,47 @@ class NewWorktreePreflight(WithDonor):
             self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
+
+
+class CargoProject(WithDonor):
+    """The donor is a cargo project with a finished build."""
+
+    def setUp(self):
+        super().setUp()
+        hide_cargo_settings(self, os.path.join(self.base, "home"))
+        cargo_fake.make_project(self.donor)
+        put(os.path.join(self.donor, ".gitignore"), "/target\n/.build\n")
+        git(self.donor, "add", "-A")
+        git(self.donor, "commit", "-q", "-m", "a cargo project")
+        cargo_fake.make_build(self.donor)
+
+    def test_the_folder_name_is_the_branch_name(self):
+        # The paths can have any length, so `fit_name` is not needed.
+        path = self.new_worktree("feature/a-long-branch-name")
+        self.assertEqual(path, os.path.join(self.base, "feature-a-long-branch-name"))
+        self.assertTrue(os.path.isdir(os.path.join(path, "target", "debug", "build", "dep")))
+        self.assertEqual(self.toolchain.calls, [])  # no step of the Swift restore ran
+
+    def test_a_bad_donor_is_refused_before_git_changes(self):
+        shutil.rmtree(os.path.join(self.donor, "target"))
+        with self.assertRaisesRegex(worktree.WorktreeError, "There is no cargo build"):
+            self.new_worktree("feature/login")
+        self.assertEqual((len(self.worktrees()), self.branches()), (1, ["main"]))
+
+    def test_a_failed_restore_removes_the_worktree_and_the_new_branch(self):
+        with mock.patch.object(cargo_restore, "_clone", side_effect=restore.RestoreError("boom")):
+            with self.assertRaisesRegex(restore.RestoreError, "boom"):
+                self.new_worktree("feature/login")
+        self.assertEqual((len(self.worktrees()), self.branches()), (1, ["main"]))
+        self.assertFalse(os.path.exists(os.path.join(self.base, "feature-login")))
+
+    def test_refresh_moves_the_donor_and_runs_the_saved_commands(self):
+        git(self.donor, "push", "-q", "origin", "main")
+        toolchain = FakeToolchain()
+        with mock.patch.object(cargo_build, "build", return_value=5) as build:
+            self.assertEqual(worktree.refresh(toolchain, self.donor, log=lambda *_: None), 5)
+        self.assertEqual(build.call_args[0], (self.donor,))
+        self.assertEqual(toolchain.calls, [])
 
 
 class NewWorktreePath(unittest.TestCase):

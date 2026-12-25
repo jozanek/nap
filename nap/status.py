@@ -3,6 +3,7 @@ import os
 import subprocess
 
 from . import donor
+from .cargo import project as cargo_project, restore as cargo_restore
 
 
 def _git(folder, *args):
@@ -16,7 +17,8 @@ def status(toolchain, old, new):
     A line starts with "PROBLEM:" exactly when `nap restore OLD NEW` would stop because of it.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
-    verdict = donor.check(old, new, hashing=toolchain.supports_hashing())
+    cargo = cargo_project.is_project(old)
+    verdict = cargo_restore.check(old, new) if cargo else donor.check(old, new, hashing=toolchain.supports_hashing())
     lines = [("warning: " if f.effect == donor.NOTE else "PROBLEM: ") + f.text for f in verdict.findings]
     if verdict.error() is None:
         lines.append("ok: `nap restore` can use this donor")
@@ -27,10 +29,11 @@ def status(toolchain, old, new):
         else:
             stat = _git(new, "diff", "--shortstat", head_old, head_new) or "no difference in files"
             lines.append("commits differ: %s" % stat)
-            lines.append(
-                "note: the saving depends on how far the change spreads, not on the file count. "
-                "A change to a type that many files use makes most files compile again."
-            )
+            if not cargo:
+                lines.append(
+                    "note: the saving depends on how far the change spreads, not on the file count. "
+                    "A change to a type that many files use makes most files compile again."
+                )
     for name, folder in (("OLD", old), ("NEW", new)):
         dirty = _git(folder, "status", "--porcelain", "--untracked-files=no")
         if dirty:

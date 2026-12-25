@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+from unittest import mock
 
 from nap import argshash
 from nap.flags import HASHING_FLAG
@@ -45,6 +46,13 @@ def read(path, mode="rb"):
 def write(path, data, mode="wb"):
     with open(path, mode) as f:
         f.write(data)
+
+
+def put(path, text=""):
+    """Write TEXT to PATH, and make the folder first. Return PATH."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    write(path, text, "w")
+    return path
 
 
 def copy(src, dst):
@@ -123,3 +131,13 @@ def write_priors(root, args, module="M"):
     os.makedirs(os.path.dirname(priors_of(root, module)), exist_ok=True)
     write(priors_of(root, module), b"DDEP\x00" + source + b"f" * 64 + b"\x01" + h.encode() + b"\x02tail")
     return h
+
+
+def hide_cargo_settings(test, home, **values):
+    """In TEST, hide the cargo settings of the user. HOME is the new CARGO_HOME, and VALUES are more variables."""
+    ours = {name: value for name, value in os.environ.items() if not name.startswith(("CARGO_", "RUSTC_", "RUSTFLAGS"))}
+    ours.pop("CI", None)  # with CI, cargo 1.99 and newer make no incremental data
+    ours.update(values, CARGO_HOME=home)
+    patch = mock.patch.dict(os.environ, ours, clear=True)
+    patch.start()
+    test.addCleanup(patch.stop)
