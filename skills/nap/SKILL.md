@@ -1,18 +1,22 @@
 ---
 name: nap
-description: Make git worktrees of a Swift package with `nap`, and build and test in them, so that a new worktree reuses the SwiftPM build of a donor worktree. Use it before you make a worktree, before you build or test with SwiftPM in a worktree, and when you review a pull request in its own worktree.
+description: Make git worktrees of a Swift package or a cargo project with `nap`, and build and test in them, so that a new worktree reuses the SwiftPM or cargo build of a donor worktree. Use it before you make a worktree, before you build or test with SwiftPM or cargo in a worktree, and when you review a pull request in its own worktree.
 ---
 
-# Build Swift worktrees with nap
+# Build worktrees with nap
 
-Each git worktree has its own SwiftPM build folder, `.build`. A clean build
-of a large app takes minutes and about 1 GB of disk. `nap` clones the build
-folder of a **donor**, a worktree with a finished build, into a new worktree
-and makes it valid there. The next build compiles only the files that
-differ, and most disk blocks stay shared with the donor.
+Each git worktree has its own build folder: `.build` for SwiftPM, `target` for
+cargo. A clean build of a large app takes minutes and 1 GB of disk or more.
+`nap` clones the build folder of a **donor**, a worktree with a finished build,
+into a new worktree and makes it valid there. The next build compiles only what
+differs, and most disk blocks stay shared with the donor.
 
 The project instructions name the donor, and a lock file if many sessions
 share the donor. If they name no donor, ask the user before you make one.
+
+A project with a `Cargo.toml` and no `Package.swift` is a cargo project. For it,
+read "Cargo projects" below first. The sections "Build and test", "A worktree
+that nap did not make" and "The donor" are for Swift packages.
 
 ## Make a worktree
 
@@ -91,9 +95,33 @@ run:
   `refresh`, `trim`, `new` and `restore` with the donor as the source.
   Without the lock, a `refresh` can change the donor while `new` clones it.
 
+## Cargo projects
+
+Make the worktree with `nap new DONOR BRANCH`, as above. The folder has the name
+of the branch. Then:
+
+- **Build and test with plain `cargo` in the new worktree.** `nap new` prints the
+  cargo commands that the donor was built with. Use the same features and the
+  same profile. Other ones compile all dependencies again.
+- **Before a long break, run `nap trim PATH --keep-incremental`.** The build gets
+  smaller, and the next one is as fast as before. When the work is finished but
+  the worktree stays, run `nap trim PATH`. It makes the build as small as possible,
+  and only the first build after the next edit is slower. After both, cargo
+  compiles nothing again.
+- **For a worktree that nap did not make,** run `nap status DONOR WORKTREE` before
+  the first cargo command. With no `PROBLEM` line, run
+  `nap restore DONOR WORKTREE`. If `WORKTREE/target` exists already, keep it and
+  go on with cargo. If the last sentence of a `PROBLEM` line asks for a change in
+  DONOR, do not do it: build with cargo, and tell the user.
+- **Never run cargo in the donor yourself.** When its commit is a day old or more,
+  run `nap refresh DONOR`. It also compresses the build, so do not run `nap trim`
+  on the donor. nap and cargo wait for each other, so no lock file is needed.
+- If cargo says that it cannot start `nap-rustc`, tell the user. A cargo config
+  file above the worktree names this program.
+
 ## Limits
 
-- `nap` covers SwiftPM only. `xcodebuild` makes its own `.DerivedData`.
+- For Swift, `nap` covers SwiftPM only. `xcodebuild` makes its own `.DerivedData`.
   Delete that folder when you no longer need it.
 - If a nap command fails, or the donor is missing, build the normal way and
   tell the user what failed.

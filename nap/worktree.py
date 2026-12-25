@@ -3,17 +3,19 @@
 `refresh`: move the donor to the latest commit of the main branch and build it.
 The donor keeps its path, so this is a normal incremental build.
 
-`new`: make a git worktree for a branch, with a path that has the same length
-as the donor path, and restore the donor's build into it. The new branch
-starts at the commit of the donor, so only the branch's own changes will
-compile.
+`new`: make a git worktree for a branch and restore the donor's build into it.
+The new branch starts at the commit of the donor, so only the branch's own
+changes will compile. For a Swift package, the new path has the same length as
+the donor path. For a cargo project, any path is fine.
 """
+import functools
 import hashlib
 import os
 import re
 import subprocess
 
 from . import donor as donor_mod, restore as restore_mod, swift
+from .cargo import build as cargo_build, project as cargo_project, restore as cargo_restore
 
 MIN_NAME = 8
 
@@ -50,12 +52,17 @@ def _commit(donor, ref):
         raise WorktreeError("%s is not a commit in %s" % (ref, donor)) from None
 
 
+def _slug(branch):
+    """BRANCH as a folder name: `/` and other odd characters are replaced by `-`."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.") or "wt"
+
+
 def fit_name(branch, length):
     """A folder name for BRANCH that is exactly `length` characters long.
 
-    The name starts with the branch name (with `/` and other odd characters
-    replaced by `-`). If the branch name is too short, we add part of its hash.
-    If it is too long, we cut it and add 6 characters of its hash.
+    The name starts with the slug of the branch name. If it is too short, we add
+    part of the hash of the branch name. If it is too long, we cut it and add 6
+    characters of the hash.
     """
     if length < MIN_NAME:
         raise WorktreeError(
@@ -64,7 +71,7 @@ def fit_name(branch, length):
             "or use a --parent that is %d characters shorter."
             % (MIN_NAME, max(length, 0), MIN_NAME - length)
         )
-    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.") or "wt"
+    slug = _slug(branch)
     digest = hashlib.sha256(branch.encode("utf-8")).hexdigest()
     if len(slug) == length:
         return slug
@@ -98,6 +105,8 @@ def refresh(donor, remote="origin", branch="main", log=print, build=True):
     log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
     if not build:
         return 0
+    if cargo_project.is_project(donor):
+        return cargo_build.build(donor, log=log)
     return swift.build(donor).returncode
 
 
@@ -133,15 +142,21 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
     _check_branch(donor, branch)
     start = _commit(donor, base) if base else git(donor, "rev-parse", "HEAD")
+    cargo = cargo_project.is_project(donor)
     # The name is ASCII, so its length in characters is its length in bytes.
-    name = fit_name(branch, len(os.fsencode(donor)) - len(os.fsencode(parent)) - 1)
+    name = _slug(branch) if cargo else fit_name(branch, len(os.fsencode(donor)) - len(os.fsencode(parent)) - 1)
     path = os.path.join(parent, name)
     if os.path.exists(path):
         raise WorktreeError("%s exists already" % path)
+    if cargo:
+        check, restore = cargo_restore.check, cargo_restore.restore
+    else:
+        hashing = swift.supports_hashing()
+        check = functools.partial(donor_mod.check, hashing=hashing)
+        restore = functools.partial(restore_mod.restore, hashing=hashing)
     # The folder does not exist yet. `restore` checks it again when git has made it: the branch can hold
-    # a `.build` symlink. It also shows the warnings, so we do not show them here.
-    hashing = swift.supports_hashing()
-    error = donor_mod.check(donor, path, hashing=hashing, new_exists=False).error(force)
+    # a symlink in place of the build folder. It also shows the warnings, so we do not show them here.
+    error = check(donor, path, new_exists=False).error(force)
     if error:
         raise WorktreeError(error)
     exists = subprocess.run(
@@ -154,7 +169,7 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
         log("new branch %s at %s in %s" % (branch, start[:10], path))
         git(donor, "worktree", "add", "-b", branch, "--", path, start)
     try:
-        restore_mod.restore(donor, path, force=force, log=log, hashing=hashing)
+        restore(donor, path, force=force, log=log)
     except BaseException:
         _undo(donor, path, branch, new_branch=not exists, log=log)
         raise

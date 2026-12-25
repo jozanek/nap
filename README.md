@@ -1,6 +1,6 @@
 # nap
 
-**N**o **A**bsolute **P**aths: reuse a SwiftPM build folder in another git worktree.
+**N**o **A**bsolute **P**aths: reuse a SwiftPM or cargo build folder in another git worktree.
 
 *Why the name?* A build folder is full of absolute paths, and they are the
 reason it cannot move to another folder. `nap` replaces them, so the build can
@@ -17,6 +17,9 @@ worktree, and makes the copy valid there. The next `swift build` compiles only
 the files that changed.
 
 Status: version 0.1, early. macOS only. See [Limits](#limits).
+
+**For a Rust project, go to [Cargo projects](#cargo-projects).** The other sections
+are about Swift packages.
 
 ## Quick start
 
@@ -236,11 +239,122 @@ never correctness. The known gaps in this rule are rare. They are listed in
 
 More details are in [docs/design.md](docs/design.md).
 
+## Cargo projects
+
+A folder with a `Cargo.toml` and no `Package.swift` is a cargo project. `nap` clones
+its `target` folder from a donor. Then cargo compiles only the packages of your
+own repository, and rustc reuses most of the work that the donor did for them.
+
+These points are different from Swift:
+
+- The paths can have any length. `nap new` uses the branch name as the folder name.
+- Only the donor needs `nap build`. In all other worktrees, use plain `cargo`.
+- `nap trim` also makes the files smaller, and cargo compiles nothing after it.
+
+### Set up one time
+
+1. **Write a cargo config file above your worktrees.** For worktrees in `~/work`, this
+   is `~/work/.cargo/config.toml`. cargo reads it in every folder below `~/work`.
+
+   ```toml
+   [build]
+   rustc-wrapper = "/path/to/nap/nap/cargo/nap-rustc"
+
+   [profile.dev]
+   debug = "line-tables-only"
+   ```
+
+   The wrapper lets rustc use the incremental data of the donor. Without it, the first
+   build in a new worktree compiles your own packages in full. `nap restore` then
+   prints these lines with the right path.
+
+   `debug` is your choice, and `nap` does not need it. In our test project it saves more
+   space than any other setting. A backtrace still shows the file and the line, but a
+   debugger shows no local variables.
+
+2. **Make the donor, and build it with each cargo command that you use.** `nap` saves
+   the commands and compresses the build.
+
+   ```sh
+   git worktree add --detach ~/work/donor origin/main
+   nap build ~/work/donor -- test --no-run
+   nap build ~/work/donor -- clippy --all-targets
+   ```
+
+### Use it
+
+```sh
+nap new ~/work/donor my-branch                  # makes the worktree ~/work/my-branch
+cargo test                                      # run this in ~/work/my-branch, as usual
+nap trim ~/work/my-branch --keep-incremental    # before a break: smaller, and the next build is as fast
+nap trim ~/work/my-branch                       # when the work is finished: as small as possible
+nap refresh ~/work/donor                        # move the donor to the latest main and build it again
+```
+
+If another tool made the worktree, run `nap restore ~/work/donor WORKTREE` before the
+first cargo command.
+
+| Command | What it does for a cargo project |
+|---|---|
+| `build ROOT [-- COMMAND]` | Run `cargo COMMAND`, for example `-- test --no-run`. `nap` saves the command after a build that worked: one for each of `bench`, `build`, `check`, `clippy`, `nextest` and `test`. Without a command, it runs all saved ones. Then it does the same as `trim --keep-incremental`. |
+| `restore OLD NEW` | Clone `OLD/target` to `NEW/target`, without the packages of your own repository. |
+| `new DONOR BRANCH` | Make a worktree at the donor's commit and restore the build into it. The options `--base` and `--parent` work too. |
+| `refresh DONOR` | Move the donor to the latest commit of the main branch, and run its saved commands. |
+| `trim ROOT [--keep-incremental] [--dry-run]` | Delete the incremental data and the object files that no program uses, and compress the rest. |
+| `status OLD NEW` | Check that OLD is a good donor for NEW. |
+
+`test` and `doctor` are only for Swift packages.
+
+### Results for cargo
+
+Measured with a large open-source command line tool (366 packages, 100 integration
+tests), on a separate APFS volume and an M3 Pro. "Build" is `cargo test --no-run` for the
+unit tests and 6 integration tests, and then `cargo clippy --all-targets`. All rows from
+`nap new` on use the config file from above, so also `line-tables-only`. We ran most
+steps only once, so small differences mean nothing.
+
+| | Own data | Time | CPU time |
+|---|---|---|---|
+| Plain cargo, first build in a new worktree | 4,449 MiB | 81 s | 460 s |
+| The same with `line-tables-only` | 3,533 MiB | 67 s | 375 s |
+| Plain cargo, next build after a small edit | 4,423 MiB | 14 s | 47 s |
+| **`nap new`** | 14 MiB | 4 s | 3 s |
+| **First build after it, with a small edit** | 1,990 MiB | 15 s | 62 s |
+| `nap trim --keep-incremental` | 844 MiB | 6 s | 34 s |
+| Next build after a small edit | 1,954 MiB | 13 s | 53 s |
+| `nap trim` | about 200 MiB | 4 to 8 s | 14 to 26 s |
+| Next build after a small edit | 2,248 MiB | 46 s | 162 s |
+| The donor, one time for all worktrees | 1,286 MiB | 100 s | 468 s |
+
+After both trims, cargo compiled nothing. 1,695 tests gave the same results in the donor
+and in a trimmed worktree.
+
+### Limits for cargo
+
+- **We tested cargo 1.100.1,** with its new folder layout and with the one of older versions.
+- **Use the commands of the donor.** Other features or another profile compile the
+  dependencies again.
+- **Do not run `nap trim` without `--keep-incremental` on the donor.** The next worktrees
+  would have no incremental data.
+- **If you remove `nap`, remove the wrapper from the config file too.** cargo stops with
+  an error if it cannot start the wrapper.
+- **Start a debugger in the root of the worktree.** The debug info holds `.` in place of
+  the path of the worktree. In another folder, lldb finds the source files only after
+  `settings set target.source-map . /path/to/worktree`.
+- **cargo can use only one wrapper.** So `nap` does not work together with sccache.
+- **The wrapper uses an unstable option of rustc.** All unstable language features stay
+  off. If a new Rust version removes the option, the build stops with an error.
+- **`cargo vendor` and another build folder** (`CARGO_TARGET_DIR`) are not supported.
+- **A killed restore can leave a folder `.target-nap-*` in the new worktree.** git
+  ignores it. Delete it if no restore runs there.
+
+[docs/design.md](docs/design.md) explains how this works, and lists the known gaps.
+
 ## Tests
 
 ```sh
-python3 -m unittest discover -s tests -t .      # fast tests, no Swift needed
-python3 tests/run_all.py                         # all tests, with real Swift builds and git (about 2 min)
+python3 -m unittest discover -s tests -t .      # fast tests, no Swift and no Rust needed
+python3 tests/run_all.py                         # all tests, with real Swift and cargo builds and git
 ```
 
 Python 3.9 or newer, standard library only.

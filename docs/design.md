@@ -361,3 +361,147 @@ on it, and read `df -k` of that volume after each step:
 A clone of a 770 MiB build folder cost 1.2 MiB. Patching the root path cost
 87 MiB right after the patch. After the first build, some patched files are
 written again, and the total is 335 MiB.
+
+## Cargo projects
+
+The modules in `nap/cargo` do the same for a cargo project: they clone the
+build of a donor and make it valid in the new worktree. A cargo build folder
+needs other steps than a SwiftPM one, and nap changes no byte in its files. We
+read the source of cargo 1.100 for this section, and we checked the claims with
+real builds.
+
+### What stays, and what cargo compiles again
+
+**The dependencies stay.** cargo keeps the sources of a package from a registry
+or a git URL in `CARGO_HOME`, and it never looks for changes there. The name of
+the output folder is a hash of the version, the features, the profile and the
+compiler. The path of the worktree is not in it. So a clone is valid in each
+worktree, and the paths can have any length.
+
+**The repository's own packages go.** `restore` deletes their compiled files in
+the clone. cargo would accept these files, and that can be wrong for two reasons:
+
+1. **They can hold the path of the donor.** `env!("CARGO_MANIFEST_DIR")` puts a
+   path into the program, and an integration test finds the program that it
+   starts through `CARGO_BIN_EXE_<name>`. cargo sets these variables itself, so
+   it does not check them for a change. In our first try with a real project, the
+   tests in the new worktree started the program of the donor.
+2. **A change can look old.** cargo compares the time of each source file with
+   the time of the last build. A worktree can be older than the build of the
+   donor. Then cargo does not see a changed file in it. In our test, cargo had
+   nothing to do, and the program printed the old text.
+
+An own package is a package without a `source` in `Cargo.lock`. We read the
+`Cargo.lock` of both worktrees. A dependency of the donor can be an own package
+in the new worktree.
+
+**`cargo vendor` is refused.** There the dependencies are files in the worktree,
+so they have the second problem too. If cargo compiled them again, nothing would
+be left to reuse.
+
+### The incremental data
+
+rustc compiles the own packages again, but most of the work can come from the
+donor. rustc keeps this work in the folder `incremental`. It drops all of it if
+an option of the compiler is different from the last time. Two options hold the
+path of the worktree: the folder where rustc starts, and `--out-dir`. So a new
+worktree could never use the data of the donor.
+
+`nap-rustc` is a small script. cargo starts it in place of rustc, because the
+setting `build.rustc-wrapper` names it. It makes both options equal in each
+worktree: `--out-dir` gets a relative path, and `-Zremap-cwd-prefix=.` tells
+rustc to write `.` for the folder where it starts.
+
+- **It changes only the crates of the worktree.** For these crates, cargo starts
+  rustc in the root of the workspace. For all others, it starts rustc in the
+  folder of the package. Only the root holds the output folder. So the script
+  changes a call only if `--out-dir` is inside the current folder. Every other
+  call goes to rustc as it is.
+- **The option is unstable.** Stable rustc accepts it only with
+  `RUSTC_BOOTSTRAP=1`. This variable would also allow unstable language
+  features, so the script adds `-Zallow-features=`, and then none is allowed. A
+  project that sets `RUSTC_BOOTSTRAP=1` itself keeps its features. If the
+  variable names single crates, the script changes nothing. If a new Rust version
+  removes the option, the build stops with an error that names it.
+- **The program of an integration test gets no incremental data.** Each file in
+  `tests` becomes a program of its own. In a project with 100 of them and full debug
+  info, rustc kept 26 to 28 MiB for each program, so about 2.7 GiB for all. This saved
+  only 0.6 s of CPU time for each program after an edit. clippy and `cargo check` keep
+  their data. There, it is only 2.5 MiB for each test. Without it, clippy needed 37 s
+  of CPU time after an edit, and not 27 s.
+- **The script reads only the first options.** cargo 1.100 names the folder of each
+  dependency, so a call can have 800 words. To read them all cost 10 ms for each call.
+- **The stable option does not help.** `--remap-path-prefix=/the/worktree=.` holds
+  the path itself. rustc then says "completely ignoring cache because of
+  differing commandline arguments".
+- **cargo does not see a new wrapper.** It compiles nothing again, so the old
+  incremental data would stay, and no other worktree can use it. `nap.json` says
+  if the last build used the wrapper. If it did not, `nap build` deletes the
+  compiled files of the own packages one time.
+
+Without the wrapper, `restore` works too. It warns, because the first build in
+the new worktree then compiles the own packages in full.
+
+### Locks
+
+cargo locks a file in the profile folder while it builds: `.cargo-lock`, and from
+1.100 also `.cargo-build-lock`. nap takes the same locks. The clone takes them as
+a reader. So many restores can run at the same time, but a restore waits for a
+build in the donor. `trim` takes them as a writer. `nap build` runs more than one
+cargo command and then compresses the files. So it also locks the folder of the
+donor for all of that time.
+
+nap holds no lock while it waits for another one. So two commands never wait for
+each other, and a donor of a cargo project needs no lock file of its own.
+
+### The clone appears when it is ready
+
+`restore` works in a private folder, `NEW/.target-nap-*`, and moves the result to
+`NEW/target` at the end, as for Swift (see "A stopped restore"). Before that, the
+clone still has the own packages of the donor, and they give the wrong results from
+above. So no cargo command may see it.
+
+We clone only what the next build needs: `build` and `incremental`, and for cargo
+before 1.100 also `deps` and `.fingerprint`. Finished programs and `doc` are left
+out.
+
+### Why `trim` works
+
+cargo looks at the time of a compiled file, not at its bytes. So nap can make the
+files smaller, and cargo compiles nothing afterwards.
+
+1. **Incremental data.** rustc makes it again after the next edit.
+2. **Unused object files.** On macOS, the debug info of a program stays in its
+   object files, and the program has a list of them. Each edit gives some object
+   files a new name. cargo 1.100 and older do not delete the old ones. The fix is
+   [cargo 17675](https://github.com/rust-lang/cargo/pull/17675). `trim` reads the
+   lists with `nm -ap` and deletes the files that no program names.
+3. **Compression.** APFS can store a file in a compressed form. Every program
+   still reads the normal bytes. `ditto --hfsCompression` writes such a copy. nap
+   gives it the time and the mode of the old file, and moves it to the old place.
+   When rustc writes the file again, it is a normal file.
+
+**A file that another worktree shares stays as it is.** Its blocks would stay for
+the other worktree, and the compressed copy would come on top. So the donor must
+be small before the first restore, and `nap build` compresses it at once.
+
+**Hard links and clones in one build count as one file.** On macOS, cargo clones a
+finished program to `target/debug`. APFS then says for both files that they have
+no data of their own. Our first count missed 94 MiB in this way.
+
+**The freed size can be too high.** APFS does not say if a compressed file is
+shared. In a new worktree, the incremental data of the donor is such a file, and
+`trim` counts it. In our measurement the error was 1%.
+
+### Known gaps
+
+- **A dependency that uses its output folder later.** A dependency can keep the
+  path of its output folder in the compiled crate, for example to read a file
+  there at run time. In a new worktree, this is the folder of the donor. A build
+  script can also print such a path for cargo. cargo corrects it if it is the
+  folder of the same package, but not if it belongs to another one. We looked for
+  such paths in a project with 366 packages and found no case that is wrong.
+- **Another build folder.** nap needs `target` in the project. It does not know
+  `build.target-dir`, `build.build-dir` or `CARGO_TARGET_DIR`.
+- **Versions.** We tested only cargo 1.100.1. It can also make the folders of the
+  older versions (with a variable that is meant for this), and the tests use both.
