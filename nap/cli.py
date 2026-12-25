@@ -1,12 +1,14 @@
 import argparse
+import shlex
 import sys
 
 from . import __version__, compiled, doctor as doctor_mod, flags as flags_mod, manifest, options
 from . import restore as restore_mod, status as status_mod, swift, trim as trim_mod, worktree
+from .cargo import build as cargo_build, project as cargo_project, restore as cargo_restore, trim as cargo_trim
 
 
 def _split_at_dashes(argv):
-    """Split ARGV at the first `--`. Return (our arguments, the flags for swift after it)."""
+    """Split ARGV at the first `--`. Return (our arguments, the flags for swift or cargo after it)."""
     if "--" in argv:
         i = argv.index("--")
         return argv[:i], argv[i + 1:]
@@ -28,18 +30,46 @@ def _log(text):
         pass  # The reader is gone, for example `| head -1`. An error here would stop the work, or its rollback.
 
 
+def _refuse(given, what, project):
+    """Stop if the user gave an option that does nothing for this kind of PROJECT."""
+    if given:
+        raise cargo_project.CargoError("%s does nothing for a %s." % (what, project))
+
+
 def cmd_build(args):
-    result = swift.build(args.root, args.flags or None, build_tests=_build_tests(args))
-    if result.returncode != 0 and args.flags:
+    if cargo_project.is_project(args.root):
+        _refuse(args.no_tests, "`--no-tests`", "cargo project")
+        code = cargo_build.build(args.root, args.flags, log=_log)
+    else:
+        code = swift.build(args.root, args.flags or None, build_tests=_build_tests(args)).returncode
+    if code != 0 and args.flags:
         print("note: the build failed, so the flags were not saved. Give them again.", file=sys.stderr)
-    return result.returncode
+    return code
 
 
 def cmd_test(args):
+    if cargo_project.is_project(args.root):
+        raise cargo_project.CargoError("`nap test` is for Swift packages. Run `cargo test` in %s." % args.root)
     return swift.test(args.root, args.flags).returncode
 
 
+def _print_cargo_advice(root):
+    """Name the commands that built the donor. The same features and the same profile use its build again."""
+    print("Now run cargo in %s." % root)
+    commands = cargo_build.load(root).commands
+    if commands:
+        print("The donor has the build of these commands:")
+    for command in commands:
+        print("  cargo " + shlex.join(command))
+
+
 def cmd_restore(args):
+    if cargo_project.is_project(args.old):
+        _refuse(args.no_tests, "`--no-tests`", "cargo project")
+        _refuse(args.flags, "a flag after `--`", "cargo project")
+        cargo_restore.restore(args.old, args.new, force=args.force, log=_log)
+        _print_cargo_advice(args.new)
+        return 0
     result = restore_mod.restore(args.old, args.new, args.flags or None,
                                  build_tests=_build_tests(args), force=args.force,
                                  log=_log)
@@ -61,7 +91,10 @@ def cmd_new(args):
     path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force,
                                  log=_log)
     print("Created worktree: %s" % path)
-    print("Now run `nap build %s`." % path)
+    if cargo_project.is_project(args.donor):
+        _print_cargo_advice(path)
+    else:
+        print("Now run `nap build %s`." % path)
     return 0
 
 
@@ -77,6 +110,13 @@ def _no_build(root, configuration, error):
 
 
 def cmd_trim(args):
+    if cargo_project.is_project(args.root):
+        _refuse(args.configuration, "`--configuration`", "cargo project")
+        savings = cargo_trim.trim(args.root, keep_incremental=args.keep_incremental, dry_run=args.dry_run, log=_log)
+        for line in cargo_trim.report(savings, dry_run=args.dry_run):
+            print(line)
+        return 0
+    _refuse(args.keep_incremental, "`--keep-incremental`", "Swift package")
     configuration = args.configuration or flags_mod.saved_configuration(args.root)
     try:
         removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=configuration)
@@ -96,6 +136,8 @@ def cmd_status(args):
 
 
 def cmd_doctor(args):
+    if cargo_project.is_project(args.root):
+        raise cargo_project.CargoError("`nap doctor` is for Swift packages.")
     try:
         result = doctor_mod.doctor(args.root)
     except manifest.NoManifest as e:
@@ -117,22 +159,24 @@ def cmd_gen_options(args):
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="nap", description="Reuse a SwiftPM build folder in another git worktree.")
+    p = argparse.ArgumentParser(prog="nap", description="Reuse a SwiftPM or cargo build folder in another git worktree.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
 
     sp = sub.add_parser(
         "build",
-        help="swift build with the saved flags (the flags are saved if you give them)",
-        epilog="Everything after `--` is a flag for `swift build`. `nap` saves the flags after a build that worked.",
+        help="swift build with the saved flags (the flags are saved if you give them), or the saved cargo commands",
+        epilog="Everything after `--` is a flag for `swift build`. `nap` saves the flags after a build that worked. "
+               "For a cargo project, it is one cargo command, for example `-- test --no-run`. `nap` saves one command "
+               "of each name, and compresses the build. Use this for the donor, and plain cargo in the other worktrees.",
     )
     sp.add_argument("root", help="the worktree")
-    sp.add_argument("--no-tests", action="store_true", help="do not build the test targets")
+    sp.add_argument("--no-tests", action="store_true", help="Swift: do not build the test targets")
     sp.set_defaults(func=cmd_build, takes_flags=True)
 
     sp = sub.add_parser(
         "test",
-        help="swift test with the saved flags",
+        help="swift test with the saved flags (not for cargo)",
         epilog="Everything after `--` is an argument for `swift test`, for example `-- --filter X`.",
     )
     sp.add_argument("root", help="the worktree")
@@ -140,13 +184,13 @@ def main(argv=None):
 
     sp = sub.add_parser(
         "restore",
-        help="clone OLD/.build into NEW and make it valid there",
-        epilog="Everything after `--` is the flags of the old build (default: the flags saved by `nap build`).",
+        help="clone the build folder of OLD into NEW and make it valid there",
+        epilog="Swift: everything after `--` is the flags of the old build (default: the flags saved by `nap build`).",
     )
     sp.add_argument("old", help="worktree with a finished build")
-    sp.add_argument("new", help="worktree without a .build folder; its path must have the same length in bytes")
+    sp.add_argument("new", help="worktree without a build folder; Swift: its path must have the same length in bytes")
     sp.add_argument("--force", action="store_true", help="go on although OLD has problems")
-    sp.add_argument("--no-tests", action="store_true", help="the old build did not build the test targets")
+    sp.add_argument("--no-tests", action="store_true", help="Swift: the old build did not build the test targets")
     sp.set_defaults(func=cmd_restore, takes_flags=True)
 
     sp = sub.add_parser("refresh", help="move the donor to the latest main and build it")
@@ -163,11 +207,14 @@ def main(argv=None):
     sp.add_argument("--force", action="store_true", help="go on although the donor has problems")
     sp.set_defaults(func=cmd_new)
 
-    sp = sub.add_parser("trim", help="delete the linked binaries (the next build links them again)")
+    sp = sub.add_parser("trim", help="make a build smaller: delete the linked binaries (Swift), or the incremental "
+                                     "data and unused files, and compress the rest (cargo)")
     sp.add_argument("root")
     sp.add_argument("--dry-run", action="store_true")
     sp.add_argument("--configuration", choices=["debug", "release"],
-                    help="the build to trim (default: the configuration in the saved flags, or debug)")
+                    help="Swift: the build to trim (default: the configuration in the saved flags, or debug)")
+    sp.add_argument("--keep-incremental", action="store_true",
+                    help="cargo: keep the incremental data. Use this for a donor, and for a worktree in use.")
     sp.set_defaults(func=cmd_trim)
 
     sp = sub.add_parser("status", help="tell how good OLD is as a donor for NEW")
@@ -175,7 +222,7 @@ def main(argv=None):
     sp.add_argument("new")
     sp.set_defaults(func=cmd_status)
 
-    sp = sub.add_parser("doctor", help="check that the arguments hash matches your swift-driver")
+    sp = sub.add_parser("doctor", help="Swift: check that the arguments hash matches your swift-driver")
     sp.add_argument("root", help="a worktree with a finished build")
     sp.set_defaults(func=cmd_doctor)
 
@@ -191,7 +238,8 @@ def main(argv=None):
     args.flags = args_for_swift
     try:
         return args.func(args)
-    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, OSError) as e:
+    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, cargo_project.CargoError,
+            OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except manifest.NoManifest as e:

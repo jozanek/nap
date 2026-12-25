@@ -12,6 +12,7 @@ Steps:
 
 Then a normal `swift build` with the same flags compiles only what changed.
 """
+import contextlib
 import os
 import shutil
 import subprocess
@@ -52,6 +53,19 @@ def _remove(folder, log):
         log("warning: could not remove %s: %s. Remove it before you try again." % (folder, e))
 
 
+@contextlib.contextmanager
+def private_folder(new, prefix, log):
+    """Make a folder in NEW for a clone that is not ready. At the end, remove it and what is still in it."""
+    folder = tempfile.mkdtemp(prefix=prefix, dir=new)
+    try:
+        # After a kill, this folder stays. git must not show it, or somebody commits a whole build.
+        with open(os.path.join(folder, ".gitignore"), "w", encoding="utf-8") as f:
+            f.write("*\n")
+        yield folder
+    finally:
+        _remove(folder, log)
+
+
 def _clone(old, new, settings, log):
     """Make NEW/.build: a clone of OLD/.build with the root path of NEW and the flags in SETTINGS.
 
@@ -63,12 +77,8 @@ def _clone(old, new, settings, log):
     A `.build` that appears after `donor.check` is safe. The rename fails if it is a
     symlink or a folder with files, and changes nothing there.
     """
-    private = tempfile.mkdtemp(prefix=".build-nap-", dir=new)
-    clone = os.path.join(private, ".build")
-    try:
-        # After a kill, this folder stays. git must not show it, or somebody commits a whole build.
-        with open(os.path.join(private, ".gitignore"), "w", encoding="utf-8") as f:
-            f.write("*\n")
+    with private_folder(new, ".build-nap-", log) as private:
+        clone = os.path.join(private, ".build")
         log("1. clone .build")
         _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
         log("2. replace the root path")
@@ -76,8 +86,6 @@ def _clone(old, new, settings, log):
         log("   %(patched)d of %(files)d files patched" % stats)
         flags_mod.save(private, settings)
         os.rename(clone, os.path.join(new, ".build"))
-    finally:
-        _remove(private, log)
 
 
 def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, hashing=None):

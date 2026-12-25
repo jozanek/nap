@@ -1,5 +1,8 @@
 """Judge a donor (OLD) and the folder that gets its build (NEW).
 
+`check` is for Swift packages. A cargo project has its own check in `cargo/restore.py`,
+with the same Verdict.
+
 `restore`, `new` and `status` all use `check`, so they find the same problems in
 the same order. Each command decides only what to do with the verdict: `restore`
 stops, `new` stops before it changes git, and `status` prints it.
@@ -52,7 +55,7 @@ def check(old, new, *, hashing, given=None, new_exists=True):
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     if old == new:
-        return Verdict([Finding(WRONG, "OLD and NEW are the same folder: %s. Give another folder as NEW." % old)])
+        return Verdict([same_folder(old)])
     findings = []
     build_findings = _old_build(old)
     findings += build_findings
@@ -70,8 +73,12 @@ def check(old, new, *, hashing, given=None, new_exists=True):
                 % (old, old),
             ))
         findings += _manifest(old, flags_mod.decide(saved, given, hashing=hashing).configuration, hashing)
-    findings += _volumes(old, new)
+    findings += volumes(old, new)
     return Verdict(findings)
+
+
+def same_folder(folder):
+    return Finding(WRONG, "OLD and NEW are the same folder: %s. Give another folder as NEW." % folder)
 
 
 def _old_build(old):
@@ -113,7 +120,7 @@ def _manifest_problem(old, configuration, hashing):
     return None
 
 
-def _volumes(old, new):
+def volumes(old, new):
     # `nap new` asks before NEW exists. `restore` asks again when git has made it.
     if not (os.path.isdir(old) and os.path.isdir(new)) or os.stat(old).st_dev == os.stat(new).st_dev:
         return []
