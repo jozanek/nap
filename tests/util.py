@@ -111,6 +111,7 @@ def write_priors(root, args, module="M"):
 def hide_cargo_settings(test, home, **values):
     """In TEST, hide the cargo settings of the user. HOME is the new CARGO_HOME, and VALUES are more variables."""
     ours = {name: value for name, value in os.environ.items() if not name.startswith(("CARGO_", "RUSTC_", "RUSTFLAGS"))}
+    ours.pop("CI", None)  # with CI, cargo 1.99 and newer make no incremental data
     ours.update(values, CARGO_HOME=home)
     patch = mock.patch.dict(os.environ, ours, clear=True)
     patch.start()

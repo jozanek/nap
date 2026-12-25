@@ -336,6 +336,8 @@ and in a trimmed worktree.
   dependencies again.
 - **Do not run `nap trim` without `--keep-incremental` on the donor.** The next worktrees
   would have no incremental data.
+- **Do not set the variable `CI` when you build the donor.** With it, cargo 1.99 and newer
+  make no incremental data. The first build in a new worktree still works, but it is slower.
 - **If you remove `nap`, remove the wrapper from the config file too.** cargo stops with
   an error if it cannot start the wrapper.
 - **Start a debugger in the root of the worktree.** The debug info holds `.` in place of
