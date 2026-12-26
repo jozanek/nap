@@ -3,6 +3,10 @@
 These notes explain why the tool does what it does, and what we tried that
 did not work.
 
+The code for Swift packages is in `nap/swift`, and the code for cargo projects is in
+`nap/cargo`. The two do not import each other. The files directly in `nap` are for both.
+Up to the section "Cargo projects", a file name without a folder is in `nap/swift`.
+
 ## Why a build folder does not move
 
 A SwiftPM build folder contains the absolute path of its root folder in many
@@ -146,7 +150,7 @@ One more difference between versions: the build record is named after the
 
 ## The check that makes it safe
 
-The check is in `nap/compiled.py`, in `fix_hashes`. The same file has the class
+The check is in `compiled.py`, in `fix_hashes`. The same file has the class
 `CompiledModule`: the name, the package name, the build record and the arguments
 hash of one Swift module. `nap doctor` uses the same class, so the two cannot
 disagree about the hash or the record. The check of the donor build uses it too,
@@ -248,7 +252,7 @@ refused, with no rule for the word `release`.
 
 ## The checks before a restore
 
-`donor.check` judges a donor and the folder that gets its build. `restore`, `new`
+`check` in `donor.py` judges a donor and the folder that gets its build. `restore`, `new`
 and `status` all use it. Before, each command had its own list of checks, in its
 own order. A rule for symlinks then needed three fixes, one for each command, and
 `status` showed no problem in cases where `restore` stopped. Now `PROBLEM` in `status`

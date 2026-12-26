@@ -11,7 +11,7 @@ from unittest import mock
 from nap import donor, status
 from nap.cargo import build, idle, project, restore
 from nap.restore import RestoreError
-from nap.toolchain import Toolchain
+from nap.swift.toolchain import Toolchain
 
 from . import cargo_fake as fake
 from .test_donor import other_volume

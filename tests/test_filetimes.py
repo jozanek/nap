@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from nap import filetimes
+from nap.swift import filetimes
 
 from .util import read, write
 

@@ -3,11 +3,13 @@ import os
 import shlex
 import sys
 
-from . import __version__, compiled, doctor as doctor_mod, flags as flags_mod, manifest, options
-from . import restore as restore_mod, status as status_mod, swift, trim as trim_mod, worktree
+from . import __version__, status as status_mod, worktree
 from .cargo import build as cargo_build, idle as cargo_idle, project as cargo_project, restore as cargo_restore
 from .cargo import trim as cargo_trim
-from .toolchain import Toolchain, ToolchainError
+from .restore import RestoreError
+from .swift import build as swift_build, compiled, doctor as doctor_mod, flags as flags_mod, manifest, options
+from .swift import restore as swift_restore, trim as swift_trim
+from .swift.toolchain import Toolchain, ToolchainError
 
 
 def _split_at_dashes(argv):
@@ -44,7 +46,8 @@ def cmd_build(args):
         _refuse(args.no_tests, "`--no-tests`", "cargo project")
         code = cargo_build.build(args.root, args.flags, log=_log)
     else:
-        code = swift.build(args.toolchain, args.root, args.flags or None, build_tests=_build_tests(args)).returncode
+        code = swift_build.build(args.toolchain, args.root, args.flags or None,
+                                 build_tests=_build_tests(args)).returncode
     if code != 0 and args.flags:
         print("note: the build failed, so the flags were not saved. Give them again.", file=sys.stderr)
     return code
@@ -53,7 +56,7 @@ def cmd_build(args):
 def cmd_test(args):
     if cargo_project.is_project(args.root):
         raise cargo_project.CargoError("`nap test` is for Swift packages. Run `cargo test` in %s." % args.root)
-    return swift.test(args.toolchain, args.root, args.flags).returncode
+    return swift_build.test(args.toolchain, args.root, args.flags).returncode
 
 
 def _print_cargo_advice(root):
@@ -73,9 +76,9 @@ def cmd_restore(args):
         cargo_restore.restore(args.old, args.new, force=args.force, log=_log)
         _print_cargo_advice(args.new)
         return 0
-    result = restore_mod.restore(args.toolchain, args.old, args.new, args.flags or None,
-                                 build_tests=_build_tests(args), force=args.force,
-                                 log=_log)
+    result = swift_restore.restore(args.toolchain, args.old, args.new, args.flags or None,
+                                   build_tests=_build_tests(args), force=args.force,
+                                   log=_log)
     bad = [m for m, s in result if s not in (compiled.PATCHED, compiled.ALREADY_RIGHT)]
     if bad:
         print("note: these modules will compile in full: " + ", ".join(bad))
@@ -122,7 +125,7 @@ def cmd_trim(args):
     _refuse(args.keep_incremental, "`--keep-incremental`", "Swift package")
     configuration = args.configuration or flags_mod.saved_configuration(args.root)
     try:
-        removed = trim_mod.trim(args.root, dry_run=args.dry_run, configuration=configuration)
+        removed = swift_trim.trim(args.root, dry_run=args.dry_run, configuration=configuration)
     except manifest.NoManifest as e:
         return _no_build(args.root, configuration, e)
     total = sum(size for _, size in removed)
@@ -273,7 +276,7 @@ def main(argv=None, toolchain=None):
     args.toolchain = toolchain or Toolchain()
     try:
         return args.func(args)
-    except (restore_mod.RestoreError, ToolchainError, worktree.WorktreeError, swift.NoFlagsError,
+    except (RestoreError, ToolchainError, worktree.WorktreeError, swift_build.NoFlagsError,
             cargo_project.CargoError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
