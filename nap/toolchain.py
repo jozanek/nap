@@ -1,9 +1,10 @@
-"""What nap needs from the Mac: the Swift toolchain, and the clone of a folder.
+"""What nap needs from the Mac for a Swift package: the Swift toolchain, and the clone of a folder.
 
 The functions that need it get a `Toolchain` as a parameter. The fast tests give
 them another one, `tests/fake_toolchain.py`, so they need no Swift and no macOS.
 
-`git` is not here. It runs on every machine, so the tests use the real one.
+`git` is not here. It runs on every machine, so the tests use the real one. The
+cargo part (`cargo/`) does not use this file. It starts cargo and clones files itself.
 """
 import os
 import subprocess
@@ -12,16 +13,17 @@ import tempfile
 from .flags import HASHING_FLAG
 
 
-def build_command(root, flags, build_tests=True):
-    return ["swift", "build", "--package-path", root] + (["--build-tests"] if build_tests else []) + list(flags)
+def build_command(root, settings):
+    build_tests = ["--build-tests"] if settings.build_tests else []
+    return ["swift", "build", "--package-path", root] + build_tests + list(settings.flags)
 
 
 def test_command(root, args):
     return ["swift", "test", "--package-path", root] + list(args)
 
 
-def plan_command(root, flags, build_tests=True):
-    return build_command(root, ["--print-manifest-job-graph"] + list(flags), build_tests)
+def plan_command(root, settings):
+    return build_command(root, settings._replace(flags=["--print-manifest-job-graph"] + list(settings.flags)))
 
 
 def clone_command(source, target):
@@ -54,6 +56,8 @@ class Toolchain:
     code is the result that the user asked for.
     A program that is missing raises an OSError.
 
+    `build` and `plan` get the Settings of `flags.py`.
+
     `hashing`: does swift-driver know the file hashing flag? With None, we ask it.
     With False, nap uses a new toolchain like an old one. The slow tests need this.
     """
@@ -82,17 +86,17 @@ class Toolchain:
             self._hashing = r.returncode == 0
         return self._hashing
 
-    def build(self, root, flags, build_tests=True, capture=False):
+    def build(self, root, settings, capture=False):
         """Build ROOT. With CAPTURE, the process holds the output. Without it, the terminal shows it."""
-        return subprocess.run(build_command(root, flags, build_tests), capture_output=capture, text=True)
+        return subprocess.run(build_command(root, settings), capture_output=capture, text=True)
 
     def test(self, root, args, capture=False):
         """Run the tests of ROOT. ARGS are the flags of the build and the arguments for `swift test`."""
         return subprocess.run(test_command(root, args), capture_output=capture, text=True)
 
-    def plan(self, root, flags, build_tests=True):
+    def plan(self, root, settings):
         """Write the build manifest of ROOT, and compile nothing. If it fails, an old manifest can stay."""
-        run_step(plan_command(root, flags, build_tests), "planning the build in %s" % root)
+        run_step(plan_command(root, settings), "planning the build in %s" % root)
 
     def clone(self, source, target):
         """Clone the folder SOURCE to TARGET, which must not exist. If it fails, a part of TARGET can stay.

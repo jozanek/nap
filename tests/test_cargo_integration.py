@@ -8,6 +8,7 @@ import unittest
 
 from nap import cli, worktree
 from nap.cargo import build, idle, project, restore, trim
+from nap.toolchain import Toolchain
 
 from . import cargo_sample as sample
 from .util import git, hide_cargo_settings, read, warnings_in, write
@@ -50,7 +51,7 @@ class RestoreTest(CargoCase):
     def test_new_worktree(self):
         self.assertEqual(build.build(self.donor, list(TEST), log=self.lines.append), 0)
         # The folder name has another length. Swift does not allow this, but cargo does.
-        new = worktree.new_worktree(self.donor, "topic/a-longer-name", log=self.lines.append)
+        new = worktree.new_worktree(Toolchain(), self.donor, "topic/a-longer-name", log=self.lines.append)
         self.assertEqual(os.path.basename(new), "topic-a-longer-name")
         self.assertEqual(warnings_in(self.lines), [])
         self.assertEqual(git(new, "status", "--porcelain"), "")
@@ -175,7 +176,8 @@ class TrimIdleTest(CargoCase):
 
     def test_after_both_trims_cargo_compiles_nothing(self):
         build.build(self.donor, list(TEST), log=self.lines.append)
-        used, new = (worktree.new_worktree(self.donor, name, log=self.lines.append) for name in ("used", "new"))
+        used, new = (worktree.new_worktree(Toolchain(), self.donor, name, log=self.lines.append)
+                     for name in ("used", "new"))
         self.edit(used)
         sample.cargo(used, *TEST)
         for full_after, end in ((3600, "MiB freed, the incremental data stays"),
@@ -203,7 +205,7 @@ class RefreshTest(CargoCase):
         self.edit(source)
         git(source, "commit", "-q", "-am", "two")
         git(self.donor, "remote", "add", "origin", self.donor)
-        self.assertEqual(worktree.refresh(self.donor, branch="source", log=self.lines.append), 0)
+        self.assertEqual(worktree.refresh(Toolchain(), self.donor, branch="source", log=self.lines.append), 0)
         self.assertIn("cargo test --no-run", self.lines)
         self.assertEqual(sample.run(self.donor)["text"], "text two, made")
         self.assertEqual(sample.compiled(self.donor, *TEST), set())

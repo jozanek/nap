@@ -7,6 +7,7 @@ from . import __version__, compiled, doctor as doctor_mod, flags as flags_mod, m
 from . import restore as restore_mod, status as status_mod, swift, trim as trim_mod, worktree
 from .cargo import build as cargo_build, idle as cargo_idle, project as cargo_project, restore as cargo_restore
 from .cargo import trim as cargo_trim
+from .toolchain import Toolchain, ToolchainError
 
 
 def _split_at_dashes(argv):
@@ -43,7 +44,7 @@ def cmd_build(args):
         _refuse(args.no_tests, "`--no-tests`", "cargo project")
         code = cargo_build.build(args.root, args.flags, log=_log)
     else:
-        code = swift.build(args.root, args.flags or None, build_tests=_build_tests(args)).returncode
+        code = swift.build(args.toolchain, args.root, args.flags or None, build_tests=_build_tests(args)).returncode
     if code != 0 and args.flags:
         print("note: the build failed, so the flags were not saved. Give them again.", file=sys.stderr)
     return code
@@ -52,7 +53,7 @@ def cmd_build(args):
 def cmd_test(args):
     if cargo_project.is_project(args.root):
         raise cargo_project.CargoError("`nap test` is for Swift packages. Run `cargo test` in %s." % args.root)
-    return swift.test(args.root, args.flags).returncode
+    return swift.test(args.toolchain, args.root, args.flags).returncode
 
 
 def _print_cargo_advice(root):
@@ -72,7 +73,7 @@ def cmd_restore(args):
         cargo_restore.restore(args.old, args.new, force=args.force, log=_log)
         _print_cargo_advice(args.new)
         return 0
-    result = restore_mod.restore(args.old, args.new, args.flags or None,
+    result = restore_mod.restore(args.toolchain, args.old, args.new, args.flags or None,
                                  build_tests=_build_tests(args), force=args.force,
                                  log=_log)
     bad = [m for m, s in result if s not in (compiled.PATCHED, compiled.ALREADY_RIGHT)]
@@ -86,12 +87,12 @@ def cmd_restore(args):
 
 
 def cmd_refresh(args):
-    return worktree.refresh(args.donor, args.remote, args.branch, log=_log)
+    return worktree.refresh(args.toolchain, args.donor, args.remote, args.branch, log=_log)
 
 
 def cmd_new(args):
-    path = worktree.new_worktree(args.donor, args.branch, base=args.base, parent=args.parent, force=args.force,
-                                 log=_log)
+    path = worktree.new_worktree(args.toolchain, args.donor, args.branch, base=args.base, parent=args.parent,
+                                 force=args.force, log=_log)
     print("Created worktree: %s" % path)
     if cargo_project.is_project(args.donor):
         _print_cargo_advice(path)
@@ -146,7 +147,7 @@ def cmd_trim_idle(args):
 
 
 def cmd_status(args):
-    for line in status_mod.status(args.old, args.new):
+    for line in status_mod.status(args.toolchain, args.old, args.new):
         print(line)
     return 0
 
@@ -174,7 +175,8 @@ def cmd_gen_options(args):
     return 0
 
 
-def main(argv=None):
+def main(argv=None, toolchain=None):
+    """Run `nap ARGV` and return the exit code. Without TOOLCHAIN, use the real one. No other code in nap makes it."""
     p = argparse.ArgumentParser(prog="nap", description="Reuse a SwiftPM or cargo build folder in another git worktree.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -268,10 +270,11 @@ def main(argv=None):
     if args_for_swift and not getattr(args, "takes_flags", False):
         p.error("`%s` takes no flags after `--`" % args.command)
     args.flags = args_for_swift
+    args.toolchain = toolchain or Toolchain()
     try:
         return args.func(args)
-    except (restore_mod.RestoreError, worktree.WorktreeError, swift.NoFlagsError, cargo_project.CargoError,
-            OSError) as e:
+    except (restore_mod.RestoreError, ToolchainError, worktree.WorktreeError, swift.NoFlagsError,
+            cargo_project.CargoError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except manifest.NoManifest as e:

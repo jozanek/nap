@@ -13,7 +13,7 @@ if os.environ.get("NAP_SLOW") != "1":
     def _run_without_compilers(args, *rest, **kwargs):
         if isinstance(args, (list, tuple)) and os.path.basename(args[0]) in ("swift", "swiftc", "cargo", "rustc"):
             raise AssertionError(
-                "a fast test started `%s`. Pass hashing=False, or patch the call." % " ".join(map(str, args))
+                "a fast test started `%s`. Give nap a `FakeToolchain`, or patch the call." % " ".join(map(str, args))
             )
         return _run(args, *rest, **kwargs)
 

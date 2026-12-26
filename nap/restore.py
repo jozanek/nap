@@ -15,26 +15,14 @@ Then a normal `swift build` with the same flags compiles only what changed.
 import contextlib
 import os
 import shutil
-import subprocess
 import tempfile
 
-from . import donor, filetimes, flags as flags_mod, relocate, swift
+from . import donor, filetimes, flags as flags_mod, relocate
 from .compiled import PATCHED, fix_hashes
 
 
 class RestoreError(Exception):
     pass
-
-
-def _run(argv, what):
-    """Run a command and drop its output. Its error text goes to the terminal.
-
-    If the command fails, raise a RestoreError that names the step WHAT.
-    """
-    try:
-        subprocess.run(argv, check=True, stdout=subprocess.DEVNULL)
-    except subprocess.CalledProcessError as e:
-        raise RestoreError("%s failed (exit code %d)" % (what, e.returncode)) from None
 
 
 def _remove(folder, log):
@@ -66,7 +54,7 @@ def private_folder(new, prefix, log):
         _remove(folder, log)
 
 
-def _clone(old, new, settings, log):
+def _clone(toolchain, old, new, settings, log):
     """Make NEW/.build: a clone of OLD/.build with the root path of NEW and the flags in SETTINGS.
 
     A build in a clone that still has the paths of OLD fails. So we work in a private
@@ -80,7 +68,7 @@ def _clone(old, new, settings, log):
     with private_folder(new, ".build-nap-", log) as private:
         clone = os.path.join(private, ".build")
         log("1. clone .build")
-        _run(["cp", "-cpR", os.path.join(old, ".build"), clone], "copying %s/.build" % old)
+        toolchain.clone(os.path.join(old, ".build"), clone)
         log("2. replace the root path")
         stats = relocate.relocate(clone, old, new)
         log("   %(patched)d of %(files)d files patched" % stats)
@@ -88,8 +76,11 @@ def _clone(old, new, settings, log):
         os.rename(clone, os.path.join(new, ".build"))
 
 
-def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, hashing=None):
+def restore(toolchain, old, new, raw_flags=None, build_tests=None, force=False, log=print):
     """Restore NEW/.build from OLD/.build.
+
+    If the toolchain knows the file hashing flag, the driver compares file contents.
+    If not, we copy the file times of unchanged files from OLD to NEW.
 
     `raw_flags` are the `swift build` flags of the old build. If they are None,
     the flags that `nap build` saved in OLD are used.
@@ -97,16 +88,14 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
     `build_tests`: did the old build build the test targets? `flags.decide`
     joins it with the choice saved in OLD.
 
-    `hashing`: does the toolchain know the file hashing flag? (None: ask the
-    toolchain.) With the flag, the driver compares file contents. Without it,
-    we copy the file times of unchanged files from OLD to NEW.
-
     `log` gets one line at a time. A warning starts with "warning:". The command
     line sends these lines to stderr.
+
+    Raises a RestoreError if a check fails, and a ToolchainError if the clone or the plan fails.
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
-    use_hashing = swift.supports_hashing() if hashing is None else hashing
-    verdict = donor.check(old, new, hashing=use_hashing, given=raw_flags)
+    hashing = toolchain.supports_hashing()
+    verdict = donor.check(old, new, hashing=hashing, given=raw_flags)
     error = verdict.error(force)
     if error:
         raise RestoreError(error)
@@ -114,21 +103,18 @@ def restore(old, new, raw_flags=None, build_tests=None, force=False, log=print, 
         log("warning: " + text)
     saved = flags_mod.load(old)
     # The donor has the hashing flag (`donor.check` looks for it), so NEW must have it too.
-    settings = flags_mod.decide(saved, raw_flags, build_tests, hashing=use_hashing)
+    settings = flags_mod.decide(saved, raw_flags, build_tests, hashing=hashing)
 
-    _clone(old, new, settings, log)
+    _clone(toolchain, old, new, settings, log)
     try:
-        if not use_hashing:
+        if not hashing:
             log("3. copy the file times of unchanged source files (this swift-driver has no file hashing)")
             times = filetimes.sync(old, new)
             log("   %(copied)d copied, %(different)d changed, %(missing)d only in the donor" % times)
         else:
             log("3. file times: nothing to do, the driver compares file contents")
         log("4. plan the build")
-        _run(
-            swift.build_command(new, ["--print-manifest-job-graph"] + settings.flags, settings.build_tests),
-            "planning the build in %s" % new,
-        )
+        toolchain.plan(new, settings)
         log("5. fix the arguments hashes")
         result = fix_hashes(old, new, configuration=settings.configuration)
     except BaseException:

@@ -8,11 +8,12 @@ import unittest
 from unittest import mock
 
 from nap import doctor, manifest, toolchain
+from nap.flags import Settings
 from nap.toolchain import Toolchain, ToolchainError
 
-from .fake_toolchain import FakeToolchain, arguments_hash
+from .fake_toolchain import FakeToolchain, module_args
 from .test_integration import SLOW, write_files
-from .util import read, write
+from .util import arguments_hash, read, write
 
 DX = ["-Xswiftc", "-DX"]
 # One module, `M`, as in the fake toolchain.
@@ -26,27 +27,38 @@ PACKAGE = {
 
 
 class Commands(unittest.TestCase):
-    """The exact command lines. Only the slow tests run them."""
+    """The exact command line that each operation starts. Only the slow tests run them."""
+
+    def command(self, name, *args, returncode=0):
+        done = subprocess.CompletedProcess([], returncode)
+        with mock.patch.object(toolchain.subprocess, "run", return_value=done) as run:
+            getattr(Toolchain(), name)(*args)
+        return run.call_args.args[0]
 
     def test_build(self):
-        self.assertEqual(toolchain.build_command("/r", ["-DX"]),
+        self.assertEqual(self.command("build", "/r", Settings(True, ["-DX"])),
                          ["swift", "build", "--package-path", "/r", "--build-tests", "-DX"])
-        self.assertEqual(toolchain.build_command("/r", [], build_tests=False), ["swift", "build", "--package-path", "/r"])
+        self.assertEqual(self.command("build", "/r", Settings(False, [])), ["swift", "build", "--package-path", "/r"])
 
     def test_test_has_no_build_tests_flag(self):
-        self.assertEqual(toolchain.test_command("/r", ["-DX", "--filter", "A"]),
+        self.assertEqual(self.command("test", "/r", ["-DX", "--filter", "A"]),
                          ["swift", "test", "--package-path", "/r", "-DX", "--filter", "A"])
 
     def test_plan(self):
         self.assertEqual(
-            toolchain.plan_command("/r", ["-DX"]),
+            self.command("plan", "/r", Settings(True, ["-DX"])),
             ["swift", "build", "--package-path", "/r", "--build-tests", "--print-manifest-job-graph", "-DX"])
         self.assertEqual(
-            toolchain.plan_command("/r", ["-DX"], build_tests=False),
+            self.command("plan", "/r", Settings(False, ["-DX"])),
             ["swift", "build", "--package-path", "/r", "--print-manifest-job-graph", "-DX"])
 
     def test_clone(self):
-        self.assertEqual(toolchain.clone_command("/a/.build", "/b/.build"), ["cp", "-cpR", "/a/.build", "/b/.build"])
+        self.assertEqual(self.command("clone", "/a/.build", "/b/.build"), ["cp", "-cpR", "/a/.build", "/b/.build"])
+
+    def test_a_failed_plan_or_clone_raises(self):
+        for name, args in (("plan", ("/r", Settings(True, []))), ("clone", ("/a/.build", "/b/.build"))):
+            with self.subTest(name=name), self.assertRaisesRegex(ToolchainError, r"failed \(exit code 1\)$"):
+                self.command(name, *args, returncode=1)
 
 
 class Hashing(unittest.TestCase):
@@ -108,7 +120,7 @@ class Contract:
         return root
 
     def build(self, flags=()):
-        done = self.toolchain().build(self.root, flags, build_tests=False, capture=True)
+        done = self.toolchain().build(self.root, Settings(False, flags), capture=True)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
     def test_a_build_is_one_that_nap_understands(self):
@@ -118,20 +130,20 @@ class Contract:
     def test_a_plan_writes_the_manifest_and_keeps_the_build_record(self):
         self.build(DX)
         record = read(record_of(self.root))
-        self.toolchain().plan(self.root, ["-Xswiftc", "-DY"], build_tests=False)
+        self.toolchain().plan(self.root, Settings(False, ["-Xswiftc", "-DY"]))
         self.assertIn("-DY", compile_args(self.root))
         self.assertEqual(read(record_of(self.root)), record)
         self.assertEqual(doctor.doctor(self.root), [("M", "no match")])
 
     def test_the_words_after_xswiftc_reach_the_compiler_in_the_same_order(self):
-        self.toolchain().plan(self.root, ["-Xswiftc", "-DY", "-Xswiftc", "-DX"], build_tests=False)
+        self.toolchain().plan(self.root, Settings(False, ["-Xswiftc", "-DY", "-Xswiftc", "-DX"]))
         self.assertEqual([a for a in compile_args(self.root) if a in ("-DX", "-DY")], ["-DY", "-DX"])
 
     def test_the_manifest_shows_the_module_and_the_name_of_the_root_package(self):
         for folder, package in (("wt-b", "wt_b"), ("Wt.A-b", "wt_a_b"), ("12-ab", "_2_ab")):
             with self.subTest(folder=folder):
                 root = self.new_root(folder)
-                self.toolchain().plan(root, [], build_tests=False)
+                self.toolchain().plan(root, Settings(False, []))
                 args = compile_args(root)
                 self.assertEqual((value_of("-module-name", args), value_of("-package-name", args)), ("M", package))
                 # `PackageStructure` lists this folder, so nap knows that `M` belongs to the root package.
@@ -142,11 +154,11 @@ class Contract:
         path = manifest.manifest_path(self.root)
         before = read(path)
         with self.assertRaisesRegex(ToolchainError, r"^planning the build in .*wt-a failed \(exit code 1\)$"):
-            self.failing("plan").plan(self.root, ["-Xswiftc", "-DY"], build_tests=False)
+            self.failing("plan").plan(self.root, Settings(False, ["-Xswiftc", "-DY"]))
         self.assertEqual(read(path), before)
 
     def test_a_failed_build_or_test_returns_its_exit_code(self):
-        self.assertEqual(self.failing("build").build(self.root, [], build_tests=False, capture=True).returncode, 1)
+        self.assertEqual(self.failing("build").build(self.root, Settings(False, []), capture=True).returncode, 1)
         self.assertEqual(self.failing("test").test(self.root, [], capture=True).returncode, 1)
 
     def test_a_clone_is_a_full_copy(self):
@@ -212,7 +224,7 @@ class Fake(unittest.TestCase):
         self.assertEqual(operations(FakeToolchain), operations(Toolchain))
 
     def test_other_flags_and_another_folder_give_another_hash(self):
-        hashes = {arguments_hash(root, flags) for root in ("/x/wt-a", "/x/wt-b")
+        hashes = {arguments_hash(module_args(root, flags)) for root in ("/x/wt-a", "/x/wt-b")
                   for flags in ([], DX, ["-Xswiftc", "-DY"])}
         self.assertEqual(len(hashes), 6)
 
@@ -220,12 +232,12 @@ class Fake(unittest.TestCase):
         for flags in (["-Xcc", "-DC"], ["--sanitize", "address"], ["-c", "release"], ["-v"], DX + ["-Xswiftc"]):
             for name in ("build", "plan"):
                 with self.subTest(flags=flags, name=name), self.assertRaisesRegex(ValueError, "knows only"):
-                    getattr(FakeToolchain(), name)(self.root, flags)
+                    getattr(FakeToolchain(), name)(self.root, Settings(True, flags))
 
     def test_a_failed_build_or_plan_writes_nothing(self):
-        FakeToolchain(fail="build").build(self.root, [])
+        FakeToolchain(fail="build").build(self.root, Settings(True, []))
         with self.assertRaises(ToolchainError):
-            FakeToolchain(fail="plan").plan(self.root, [])
+            FakeToolchain(fail="plan").plan(self.root, Settings(True, []))
         self.assertFalse(os.path.exists(self.root))
 
     def test_a_failed_clone_leaves_a_part(self):
@@ -236,12 +248,12 @@ class Fake(unittest.TestCase):
 
     def test_it_remembers_the_calls(self):
         fake = FakeToolchain(fail="test")
-        fake.build(self.root, DX, build_tests=False, capture=True)
-        fake.plan(self.root, [])
+        fake.build(self.root, Settings(False, DX), capture=True)
+        fake.plan(self.root, Settings(True, []))
         fake.test(self.root, ["--filter", "A"])
         self.assertEqual(fake.calls, [
-            ("build", self.root, DX, False),
-            ("plan", self.root, [], True),
+            ("build", self.root, Settings(False, DX)),
+            ("plan", self.root, Settings(True, [])),
             ("test", self.root, ["--filter", "A"]),
         ])
 

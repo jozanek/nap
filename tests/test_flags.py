@@ -2,10 +2,10 @@ import json
 import os
 import tempfile
 import unittest
-from unittest import mock
 
 from nap import flags, swift
 
+from .fake_toolchain import FakeToolchain
 from .util import write
 
 
@@ -95,25 +95,12 @@ class Configuration(unittest.TestCase):
         self.assertEqual(flags.saved_configuration(tempfile.mkdtemp()), "debug")
 
 
-class Commands(unittest.TestCase):
-    def test_build_command(self):
-        self.assertEqual(swift.build_command("/r", ["-DX"]), ["swift", "build", "--package-path", "/r", "--build-tests", "-DX"])
-        self.assertEqual(swift.build_command("/r", [], build_tests=False), ["swift", "build", "--package-path", "/r"])
-
-    def test_test_command_has_no_build_tests_flag(self):
-        self.assertEqual(swift.test_command("/r", ["-DX"], ["--filter", "A"]),
-                         ["swift", "test", "--package-path", "/r", "-DX", "--filter", "A"])
-
-    def test_test_needs_saved_flags(self):
-        with self.assertRaises(swift.NoFlagsError):
-            swift.test(tempfile.mkdtemp())
-
-
-def run_build(root, returncode=0, raw_flags=None, build_tests=None, hashing=False):
-    """Run `swift.build` with a fake swift that exits with RETURNCODE. Return the swift command."""
-    with mock.patch.object(swift.subprocess, "run", return_value=mock.Mock(returncode=returncode)) as run:
-        swift.build(root, raw_flags, build_tests=build_tests, hashing=hashing)
-    return run.call_args.args[0]
+def run_build(root, *args, hashing=False, fail=None, **kwargs):
+    """Run `swift.build` with a fake toolchain. Return the settings that the toolchain got."""
+    toolchain = FakeToolchain(hashing, fail)
+    swift.build(toolchain, root, *args, **kwargs)
+    [(_, _, settings)] = toolchain.calls
+    return settings
 
 
 class BuildSavesFlags(unittest.TestCase):
@@ -121,25 +108,30 @@ class BuildSavesFlags(unittest.TestCase):
 
     def test_a_build_that_worked_saves_the_flags(self):
         root = tempfile.mkdtemp()
-        run_build(root, 0, ["-Xswiftc", "-DX"])
+        run_build(root, ["-Xswiftc", "-DX"])
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
 
     def test_a_build_that_failed_does_not_save_them(self):
         # swift may have failed because it does not know a flag. Then the saved flags would
         # make every later build, test and restore fail.
         root = tempfile.mkdtemp()
-        run_build(root, 1, ["--no-such-flag"])
+        run_build(root, ["--no-such-flag"], fail="build")
         self.assertIsNone(flags.load(root))
 
     def test_a_build_that_failed_keeps_the_old_flags(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DOLD"]))
-        run_build(root, 1, ["--no-such-flag"])
+        run_build(root, ["--no-such-flag"], fail="build")
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DOLD"]))
 
     def test_the_build_runs_with_the_flags_that_were_given(self):
-        command = run_build(tempfile.mkdtemp(), 0, ["-Xswiftc", "-DX"])
-        self.assertEqual(command[-2:], ["-Xswiftc", "-DX"])
+        self.assertEqual(run_build(tempfile.mkdtemp(), ["-Xswiftc", "-DX"]).flags, ["-Xswiftc", "-DX"])
+
+    def test_extra_flags_are_used_once_and_not_saved(self):
+        root = tempfile.mkdtemp()
+        settings = run_build(root, ["-Xswiftc", "-DX"], extra=["-Xswiftc", "-v"])
+        self.assertEqual(settings.flags, ["-Xswiftc", "-DX", "-Xswiftc", "-v"])
+        self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
 
 
 class BuildUsesTheRule(unittest.TestCase):
@@ -148,30 +140,34 @@ class BuildUsesTheRule(unittest.TestCase):
     def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))
-        command = run_build(root, build_tests=False)
-        self.assertEqual(command, ["swift", "build", "--package-path", root, "-Xswiftc", "-DX"])
+        self.assertEqual(run_build(root, build_tests=False), (False, ["-Xswiftc", "-DX"]))
         self.assertEqual(flags.load(root), (False, ["-Xswiftc", "-DX"]))
 
     def test_a_build_with_a_newer_toolchain_adds_the_hashing_flag_to_the_saved_flags(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))  # saved with Xcode 16
-        self.assertEqual(run_build(root, hashing=True),
-                         ["swift", "build", "--package-path", root, "--build-tests", "-Xswiftc", "-DX"] + flags.HASHING)
+        self.assertEqual(run_build(root, hashing=True), (True, ["-Xswiftc", "-DX"] + flags.HASHING))
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"] + flags.HASHING))
 
     def test_a_build_with_an_older_toolchain_removes_the_hashing_flag_from_the_saved_flags(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"] + flags.HASHING))  # saved with Xcode 26
-        self.assertNotIn(flags.HASHING_FLAG, run_build(root, hashing=False))
+        self.assertEqual(run_build(root, hashing=False), (True, ["-Xswiftc", "-DX"]))
         self.assertEqual(flags.load(root), (True, ["-Xswiftc", "-DX"]))
 
+
+class TestUsesTheRule(unittest.TestCase):
     def test_the_tests_run_with_the_flags_of_the_next_build(self):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))  # saved with Xcode 16
-        with mock.patch.object(swift.subprocess, "run") as run:
-            swift.test(root, ["--filter", "A"], hashing=True)
-        self.assertEqual(run.call_args.args[0],
-                         ["swift", "test", "--package-path", root, "-Xswiftc", "-DX"] + flags.HASHING + ["--filter", "A"])
+        toolchain = FakeToolchain(hashing=True)
+        swift.test(toolchain, root, ["--filter", "A"])
+        self.assertEqual(toolchain.calls,
+                         [("test", root, ["-Xswiftc", "-DX"] + flags.HASHING + ["--filter", "A"])])
+
+    def test_the_tests_need_saved_flags(self):
+        with self.assertRaises(swift.NoFlagsError):
+            swift.test(FakeToolchain(), tempfile.mkdtemp())
 
 
 if __name__ == "__main__":
