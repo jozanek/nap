@@ -4,8 +4,9 @@ These notes explain why the tool does what it does, and what we tried that
 did not work.
 
 The code for Swift packages is in `nap/swift`, and the code for cargo projects is in
-`nap/cargo`. The two do not import each other. The files directly in `nap` are for both.
-Up to the section "Cargo projects", a file name without a folder is in `nap/swift`.
+`nap/cargo`. No file in one of them imports the other one. The files directly in `nap` are
+for both. Up to the section "Cargo projects", a Python file without a folder in its name is
+in `nap/swift`.
 
 ## Why a build folder does not move
 
