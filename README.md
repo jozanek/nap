@@ -407,7 +407,7 @@ Python 3.9 or newer, standard library only.
 
 Zero-Clause BSD (0BSD): do what you want, see [LICENSE](LICENSE).
 
-One file is not covered: `nap/data/swift-driver-options.json` is
+One file is not covered: `nap/swift/data/swift-driver-options.json` is
 derived from `Options.swift` of the [swift-driver](https://github.com/swiftlang/swift-driver)
 project and stays under the Apache License 2.0. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

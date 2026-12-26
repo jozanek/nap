@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-from nap import manifest
+from nap.swift import manifest
 
 SAMPLE = """client:
   name: basic

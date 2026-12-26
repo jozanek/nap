@@ -1,0 +1,301 @@
+## without a build
+
+$ nap test /base/wt-donor
+err: error: /base/wt-donor has no saved flags. Run `nap build /base/wt-donor` first.
+exit code 2
+
+$ nap doctor /base/wt-donor
+err: error: /base/wt-donor/.build/debug.yaml does not exist. Build /base/wt-donor first with `nap build /base/wt-donor`.
+exit code 2
+
+$ nap trim /base/wt-donor
+err: error: /base/wt-donor/.build/debug.yaml does not exist. Build /base/wt-donor first with `nap build /base/wt-donor`.
+exit code 2
+
+$ nap trim-idle /base/wt-donor
+err: error: `nap trim-idle` is for cargo projects.
+exit code 2
+
+$ nap trim /base/wt-donor --configuration release
+err: error: /base/wt-donor/.build/release.yaml does not exist. Make a release build of /base/wt-donor first. `nap build /base/wt-donor -- -c release` makes one, but it also replaces the saved flags of /base/wt-donor.
+exit code 2
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: There is no build folder /base/wt-donor/.build. Build OLD with `nap build /base/wt-donor`.
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+err: error: There is no build folder /base/wt-donor/.build. Build OLD with `nap build /base/wt-donor`.
+exit code 2
+
+$ nap new /base/wt-donor feature/login
+err: error: There is no build folder /base/wt-donor/.build. Build OLD with `nap build /base/wt-donor`.
+exit code 2
+
+## build and test
+
+$ nap build /base/wt-donor -- -Xswiftc -DX
+(the toolchain fails: build)
+err: note: the build failed, so the flags were not saved. Give them again.
+exit code 1
+
+$ nap build /base/wt-donor -- -Xswiftc -DX
+exit code 0
+
+$ nap build /base/wt-donor --no-tests
+exit code 0
+
+$ nap test /base/wt-donor -- --filter X
+exit code 0
+
+$ nap test /base/wt-donor
+(the toolchain fails: test)
+exit code 1
+
+$ nap doctor /base/wt-donor
+out: M                            match
+out: All modules match.
+exit code 0
+
+## restore
+
+$ nap status /base/wt-donor /base/wt-other
+out: ok: `nap restore` can use this donor
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+(the toolchain fails: clone)
+out: 1. clone .build
+err: error: copying /base/wt-donor/.build failed (exit code 1)
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-other
+(the toolchain fails: plan)
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+err: error: planning the build in /base/wt-other failed (exit code 1)
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-other
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            patched
+out: Done. Now run `nap build /base/wt-other`.
+exit code 0
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: /base/wt-other/.build exists already. A restore needs NEW without it. Build NEW with `nap build /base/wt-other`.
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+err: error: /base/wt-other/.build exists already. A restore needs NEW without it. Build NEW with `nap build /base/wt-other`.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-donor
+err: error: OLD and NEW are the same folder: /base/wt-donor. Give another folder as NEW.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-longer-name
+err: error: /base/wt-longer-name is not a folder. Make the worktree first.
+err: the root paths differ in length (N and N bytes). NEW must have a path of the same length as OLD. `nap new` makes such a worktree.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-other -- -Xswiftc -DX -Xswiftc -DOTHER
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            command line changed
+out: note: these modules will compile in full: M
+out:       This is right for a dependency that has a new identity (for example, from another folder).
+out:       If not, the flags must be the flags of the old build, in the same order.
+out:       Compare them with the compile commands in /base/wt-donor/.build/debug.yaml.
+out: Done. Now run `nap build /base/wt-other`.
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+(the toolchain has no file hashing)
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. copy the file times of unchanged source files (this swift-driver has no file hashing)
+out:    2 copied, 0 changed, 0 only in the donor
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            command line changed
+out: note: these modules will compile in full: M
+out:       This is right for a dependency that has a new identity (for example, from another folder).
+out:       If not, the flags must be the flags of the old build, in the same order.
+out:       Compare them with the compile commands in /base/wt-donor/.build/debug.yaml.
+out: Done. Now run `nap build /base/wt-other`.
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+err: error: /base/wt-donor has no saved flags. Build it with `nap build /base/wt-donor`, or give the flags to `nap restore` after `--`.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-other -- -Xswiftc -DX
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 2 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            patched
+out:    the flags are right: saved them in /base/wt-donor too
+out: Done. Now run `nap build /base/wt-other`.
+exit code 0
+
+## new and refresh
+
+$ nap new /base/wt-donor feature/login
+(the toolchain fails: plan)
+out: new branch feature/login at COMMIT in /base/f-df7c7a
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+err: warning: the restore did not finish; removed the new worktree /base/f-df7c7a
+err: error: planning the build in /base/f-df7c7a failed (exit code 1)
+exit code 2
+
+$ nap new /base/wt-donor feature/login
+out: new branch feature/login at COMMIT in /base/f-df7c7a
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            patched
+out: Created worktree: /base/f-df7c7a
+out: Now run `nap build /base/f-df7c7a`.
+exit code 0
+
+$ nap new /base/wt-donor feature/login
+err: error: /base/f-df7c7a exists already
+exit code 2
+
+$ nap new /base/wt-donor feature/login --parent /base/more
+err: error: the new folder name needs at least 8 characters, but there is room for only 3. Give the donor a longer folder name (for example `wt-donor`), or use a --parent that is 5 characters shorter.
+exit code 2
+
+$ nap new /base/wt-donor existing
+out: branch existing exists; check it out in /base/existing
+out: 1. clone .build
+out: 2. replace the root path
+out:    2 of 3 files patched
+out: 3. file times: nothing to do, the driver compares file contents
+out: 4. plan the build
+out: 5. fix the arguments hashes
+out:    M                            patched
+out: Created worktree: /base/existing
+out: Now run `nap build /base/existing`.
+exit code 0
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: /base/wt-other/.build exists already. A restore needs NEW without it. Build NEW with `nap build /base/wt-other`.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: the saving depends on how far the change spreads, not on the file count. A change to a type that many files use makes most files compile again.
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+$ nap refresh /base/wt-donor
+out: fetch origin main
+out: donor is at COMMIT first
+exit code 0
+
+$ nap refresh /base/wt-donor
+(the toolchain fails: build)
+out: fetch origin main
+out: donor is at COMMIT first
+exit code 1
+
+$ nap refresh /base/wt-donor
+err: error: /base/wt-donor has uncommitted changes. A donor must stay clean.
+exit code 2
+
+## trim
+
+$ nap trim /base/wt-donor --dry-run
+out: would delete      3.0 MiB  /base/wt-donor/.build/debug/tiny
+out: 3.0 MiB would be freed
+exit code 0
+
+$ nap trim /base/wt-donor
+out: deleted      3.0 MiB  /base/wt-donor/.build/debug/tiny
+out: 3.0 MiB freed
+exit code 0
+
+$ nap trim /base/wt-donor
+out: 0.0 MiB freed
+exit code 0
+
+$ nap trim /base/wt-donor --keep-incremental
+err: error: `--keep-incremental` does nothing for a Swift package.
+exit code 2
+
+## a bad donor
+
+$ nap build /base/wt-donor
+(the toolchain has no file hashing)
+exit code 0
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: OLD was built without -enable-incremental-file-hashing. Every changed file time would look like a change. Build OLD again with `nap build /base/wt-donor`.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: the saving depends on how far the change spreads, not on the file count. A change to a type that many files use makes most files compile again.
+out: note: OLD has 1 uncommitted changes
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+$ nap restore /base/wt-donor /base/wt-other
+err: error: OLD was built without -enable-incremental-file-hashing. Every changed file time would look like a change. Build OLD again with `nap build /base/wt-donor`.
+err: Use --force to go on.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-other --force
+(the toolchain fails: clone)
+out: 1. clone .build
+err: warning: OLD was built without -enable-incremental-file-hashing. Every changed file time would look like a change. Build OLD again with `nap build /base/wt-donor`.
+err: error: copying /base/wt-donor/.build failed (exit code 1)
+exit code 2
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: /base/wt-donor/.build/debug.yaml does not exist. Build OLD with `nap build /base/wt-donor`.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: the saving depends on how far the change spreads, not on the file count. A change to a type that many files use makes most files compile again.
+out: note: OLD has 1 uncommitted changes
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+$ nap doctor /base/wt-donor
+err: error: /base/wt-donor/.build/debug.yaml does not exist. Build /base/wt-donor first with `nap build /base/wt-donor`.
+exit code 2
+
+$ nap status /base/wt-donor /base/wt-other
+out: PROBLEM: /base/wt-donor/.build is a symlink. Use a real folder.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: the saving depends on how far the change spreads, not on the file count. A change to a type that many files use makes most files compile again.
+out: note: OLD has 1 uncommitted changes
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+## the options table
+
+$ nap gen-options /base/Options.swift /base/table.json
+out: 1 options written to /base/table.json
+exit code 0

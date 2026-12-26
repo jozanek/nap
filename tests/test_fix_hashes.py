@@ -7,12 +7,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import cli, doctor, flags, manifest, restore
-from nap.flags import HASHING, Settings
-from nap.toolchain import ToolchainError
+from nap import cli
+from nap.swift import doctor, flags, manifest, restore
+from nap.swift.flags import HASHING, Settings
+from nap.swift.toolchain import ToolchainError
 
 from .fake_toolchain import FakeToolchain
-from .util import (TABLE, add_module, arguments_hash, copy, git, make_root, priors_of, read, warnings_in, write,
+from .util import (TABLE, add_module, arguments_hash, copy, files, git, make_root, priors_of, read, warnings_in, write,
                    write_priors)
 
 DX = ["-Xswiftc", "-DX"]
@@ -237,15 +238,6 @@ class WholeRestore(WithRoots):
 SKIP_AS_ROOT = unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
 
 
-def files_under(folder):
-    """The paths of all files under FOLDER, relative to it, sorted."""
-    return sorted(
-        os.path.relpath(os.path.join(dirpath, name), folder)
-        for dirpath, _dirs, names in os.walk(folder)
-        for name in names
-    )
-
-
 class RestoreErrors(WithRoots):
     """A failed step ends in an error that says why, and leaves nothing in NEW."""
 
@@ -328,7 +320,7 @@ class RestoreErrors(WithRoots):
         lines = []
         with self.assertRaisesRegex(ToolchainError, r"planning the build .* failed \(exit code 1\)"):
             self.restore(fail="plan", log=lines.append)  # the first error is the one we raise
-        self.assertEqual(files_under(clone), [os.path.join("read-only", "file")])  # all else is removed
+        self.assertEqual(files(clone), {os.path.join("read-only", "file")})  # all else is removed
         warnings = warnings_in(lines)
         self.assertEqual(len(warnings), 1, lines)
         self.assertIn("could not remove " + clone, warnings[0])
@@ -380,7 +372,7 @@ class CloneInAPrivateFolder(WithRoots):
             states.append(os.path.exists(os.path.join(self.new, ".build")))
         real_relocate = restore.relocate.relocate
         with mock.patch.object(restore.relocate, "relocate", side_effect=lambda *a: look() or real_relocate(*a)), \
-                mock.patch.object(restore, "_remove"):  # a kill: no cleanup runs
+                mock.patch.object(restore, "remove"):  # a kill: no cleanup of `.build` runs
             with self.assertRaises(ToolchainError):
                 self.restore(fail="plan")
         self.assertEqual(states, [False])

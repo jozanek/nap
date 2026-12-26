@@ -4,7 +4,7 @@ import stat
 import tempfile
 import unittest
 
-from nap import relocate
+from nap.swift import relocate
 
 from .util import read, write
 
@@ -187,46 +187,6 @@ class RootProblem(unittest.TestCase):
 
     def test_other_non_ascii_characters_of_the_same_size_are_fine(self):
         self.assertIsNone(relocate.root_problem("/x/wé", "/x/wü"))
-
-
-class BuildProblem(unittest.TestCase):
-    def setUp(self):
-        self.base = os.path.realpath(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.base, True)
-        self.build = os.path.join(self.base, ".build")
-
-    def test_a_real_folder_is_fine(self):
-        os.makedirs(self.build)
-        for role in ("OLD", "NEW"):
-            self.assertIsNone(relocate.build_problem(self.build, role))
-
-    def test_a_folder_that_does_not_exist_is_not_a_symlink_problem(self):
-        for role in ("OLD", "NEW"):
-            self.assertIsNone(relocate.build_problem(self.build, role))
-
-    def test_a_symlink_to_a_folder_is_a_problem_and_the_text_names_the_link(self):
-        os.makedirs(os.path.join(self.base, "elsewhere"))
-        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
-        self.assertEqual(relocate.build_problem(self.build, "OLD"), "%s is a symlink. Use a real folder." % self.build)
-
-    def test_the_advice_for_new_is_to_remove_the_link(self):
-        # A real folder in NEW is no help: `restore` refuses a NEW that has a `.build` folder.
-        os.symlink(os.path.join(self.base, "nowhere"), self.build)
-        self.assertEqual(
-            relocate.build_problem(self.build, "NEW"),
-            "%s is a symlink. Remove the link, not the folder behind it. "
-            "If a branch tracks the link, remove it from the branch." % self.build,
-        )
-
-    def test_a_symlink_to_nothing_is_a_problem(self):
-        os.symlink(os.path.join(self.base, "nowhere"), self.build)
-        self.assertIn("symlink", relocate.build_problem(self.build, "OLD"))
-
-    def test_a_trailing_slash_does_not_hide_a_symlink(self):
-        os.makedirs(os.path.join(self.base, "elsewhere"))
-        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
-        for suffix in ("/", "//"):
-            self.assertIn("symlink", relocate.build_problem(self.build + suffix, "OLD"))
 
 
 class Relocate(unittest.TestCase):

@@ -14,10 +14,10 @@ import sys
 import tempfile
 import unittest
 
-from .util import git, read
+from .util import CHECKOUT, git, read
 
-from nap import doctor, flags, manifest, relocate, restore, swift, trim
-from nap.toolchain import Toolchain
+from nap.swift import build as swift_build, doctor, flags, manifest, relocate, restore, trim
+from nap.swift.toolchain import Toolchain
 
 TOOLCHAIN = Toolchain()
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
@@ -150,7 +150,7 @@ def module_files_with(root, folder):
 
 
 def build(root, extra=()):
-    r = swift.build(TOOLCHAIN, root, capture=True, extra=extra)
+    r = swift_build.build(TOOLCHAIN, root, capture=True, extra=extra)
     assert r.returncode == 0, r.stdout + r.stderr
     return r.stdout + r.stderr
 
@@ -213,7 +213,7 @@ class EndToEnd(unittest.TestCase):
         b = self.new_root("wt-t")
         restore.restore(TOOLCHAIN, self.a, b, log=quiet)
         build(b)
-        r = swift.test(TOOLCHAIN, b, ["--filter", "TinyTests"], capture=True)
+        r = swift_build.test(TOOLCHAIN, b, ["--filter", "TinyTests"], capture=True)
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
         self.assertNotIn("Compiling Tiny", out)
@@ -292,7 +292,7 @@ class AnyToolchain(unittest.TestCase):
         a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         write_package(a)
         write_package(b)
-        r = swift.build(TOOLCHAIN, a, ["-c", "release"], build_tests=False, capture=True)
+        r = swift_build.build(TOOLCHAIN, a, ["-c", "release"], build_tests=False, capture=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         path = manifest.manifest_path(a, "release")
         self.assertIn("-whole-module-optimization", read(path, "r"))
@@ -307,14 +307,14 @@ class AnyToolchain(unittest.TestCase):
         a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         write_package(a)
         toolchain = Toolchain(hashing=False)
-        r = swift.build(toolchain, a, capture=True)
+        r = swift_build.build(toolchain, a, capture=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn(flags.HASHING_FLAG, flags.load(a)[1])
         # b is written later, so all its files have new file times, like a fresh git checkout
         write_package(b, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
         result = restore.restore(toolchain, a, b, log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"})
-        r = swift.build(toolchain, b, capture=True, extra=VERBOSE)
+        r = swift_build.build(toolchain, b, capture=True, extra=VERBOSE)
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
         self.assertNotIn("different arguments", out)
@@ -326,8 +326,8 @@ class AnyToolchain(unittest.TestCase):
 # Runs a restore that kills itself at the step STEP. SIGKILL cannot be caught, so no cleanup runs.
 KILLED_RESTORE = """
 import os, signal, sys
-from nap import restore
-from nap.toolchain import Toolchain
+from nap.swift import restore
+from nap.swift.toolchain import Toolchain
 TOOLCHAIN = Toolchain()
 step, old, new = sys.argv[1:]
 
@@ -374,8 +374,7 @@ class KilledRestore(unittest.TestCase):
         """Kill a restore at STEP. Return the new worktree. Its `B.swift` differs from the one of the donor."""
         root = os.path.join(self.base, name)
         write_package(root, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
-        nap = os.path.dirname(os.path.dirname(os.path.abspath(restore.__file__)))
-        r = subprocess.run([sys.executable, "-c", KILLED_RESTORE, step, self.donor, root], cwd=nap)
+        r = subprocess.run([sys.executable, "-c", KILLED_RESTORE, step, self.donor, root], cwd=CHECKOUT)
         self.assertEqual(r.returncode, -signal.SIGKILL)
         return root
 

@@ -4,6 +4,7 @@ import subprocess
 
 from . import donor
 from .cargo import project as cargo_project, restore as cargo_restore
+from .swift import donor as swift_donor
 
 
 def _git(folder, *args):
@@ -18,7 +19,10 @@ def status(toolchain, old, new):
     """
     old, new = os.path.realpath(old), os.path.realpath(new)
     cargo = cargo_project.is_project(old)
-    verdict = cargo_restore.check(old, new) if cargo else donor.check(old, new, hashing=toolchain.supports_hashing())
+    if cargo:
+        verdict = cargo_restore.check(old, new)
+    else:
+        verdict = swift_donor.check(old, new, hashing=toolchain.supports_hashing())
     lines = [("warning: " if f.effect == donor.NOTE else "PROBLEM: ") + f.text for f in verdict.findings]
     if verdict.error() is None:
         lines.append("ok: `nap restore` can use this donor")

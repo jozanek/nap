@@ -8,7 +8,7 @@ import unittest
 
 from nap import cli, worktree
 from nap.cargo import build, idle, project, restore, trim
-from nap.toolchain import Toolchain
+from nap.swift.toolchain import Toolchain
 
 from . import cargo_sample as sample
 from .util import git, hide_cargo_settings, read, warnings_in, write
