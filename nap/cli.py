@@ -141,7 +141,7 @@ def cmd_trim_idle(args):
         _log("%s%s: %s" % ("warning: " if result.failed else "", result.root, result.text))
         freed += result.freed
         code = 1 if result.failed else code
-    _log(("at least %.1f MiB would be freed" if args.dry_run else "%.1f MiB freed") % (freed / 2**20))
+    _log(cargo_trim.freed_text(freed, args.dry_run))
     return code
 
 
@@ -237,13 +237,15 @@ def main(argv=None):
         "trim-idle",
         help="cargo: trim all worktrees of the repository that nobody uses now, but not the donor",
         epilog="A worktree is in use as long as cargo writes files in its build folder. The command does not wait for a "
-               "build that runs, and it skips a worktree that is trimmed already. So you can run it every few minutes.",
+               "build that runs, and it skips a worktree that is trimmed already. So you can run it every few minutes. "
+               "It also skips each worktree where `nap build` ran, because that is a donor too.",
     )
     sp.add_argument("donor", help="the donor worktree. nap does not trim it.")
     sp.add_argument("--idle", type=float, default=30, metavar="MINUTES",
                     help="trim a worktree this long after its last build, and keep the incremental data (default: 30)")
     sp.add_argument("--full-after", type=float, default=24, metavar="HOURS",
-                    help="this long after its last build, delete the incremental data too (default: 24)")
+                    help="this long after its last build, delete the incremental data too (default: 24). With less "
+                         "than 1 GiB free on the disk, this happens already after --idle.")
     sp.add_argument("--dry-run", action="store_true")
     sp.set_defaults(func=cmd_trim_idle)
 

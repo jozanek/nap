@@ -110,7 +110,11 @@ of the branch. Then:
   compiles nothing again.
 - **To free space in all worktrees, run `nap trim-idle DONOR`.** It trims only
   worktrees that nobody uses now, and it does not touch the donor. Give it the
-  donor that the project instructions name, never another worktree.
+  donor that the project instructions name, never another worktree. It deletes
+  the incremental data of a worktree 24 hours after its last build. If the disk
+  has less than 1 GiB free, it does this after 30 minutes. Then the next build
+  there after an edit is slower. This also holds for the worktrees of other
+  sessions.
 - **For a worktree that nap did not make,** run `nap status DONOR WORKTREE` before
   the first cargo command. With no `PROBLEM` line, run
   `nap restore DONOR WORKTREE`. If `WORKTREE/target` exists already, keep it and

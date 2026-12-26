@@ -36,6 +36,16 @@ def profiles(target):
     ]
 
 
+def birth(target):
+    """The time when TARGET got its first profile folder. If it has none, no file is newer than the result.
+
+    A newer file comes from a command in this worktree. `restore` makes the profile folders when no build runs in
+    the donor, and the files from there keep their older times. The time of the folder TARGET does not tell us
+    this: `restore` makes it first, and only then waits for a build in the donor.
+    """
+    return min((os.stat(profile).st_birthtime for profile in profiles(target)), default=float("inf"))
+
+
 def cargo_locks(target):
     """The lock files of all cargo commands that can write in TARGET."""
     return [os.path.join(profile, name) for profile in profiles(target) for name in CARGO_LOCKS]

@@ -48,11 +48,17 @@ def trim(root, keep_incremental=False, dry_run=False, log=print):
     if not project.profiles(target):
         raise project.CargoError("There is no cargo build in %s." % target)
     with project.locked(project.cargo_locks(target), exclusive=True, log=log):
-        return trim_locked(target, keep_incremental, dry_run, log)
+        savings, problem = trim_locked(target, keep_incremental, dry_run)
+    if problem:
+        log("warning: " + problem)
+    return savings
 
 
-def trim_locked(target, keep_incremental, dry_run, log):
-    """The work of `trim`, for a caller that holds the locks of the folder TARGET as a writer."""
+def trim_locked(target, keep_incremental, dry_run):
+    """The work of `trim`, for a caller that holds the locks of the folder TARGET as a writer.
+
+    Return the savings, and a text if an error kept some files as they are (else None).
+    """
     profiles = project.profiles(target)
     savings = []
     data = _scan(profiles)
@@ -61,13 +67,19 @@ def trim_locked(target, keep_incremental, dry_run, log):
         savings.append(saving)
     saving, data = _delete_unused_objects(data, dry_run)
     savings.append(saving)
-    savings.append(_compress(data, target, dry_run, log))
-    return savings
+    saving, problem = _compress(data, target, dry_run)
+    savings.append(saving)
+    return savings, problem
 
 
 def freed(savings):
     """The bytes that the disk got back. After a dry run, this is without the compression."""
     return sum(before - after for _, before, after in savings if after is not None)
+
+
+def freed_text(size, dry_run):
+    """Tell a person about SIZE, the bytes from `freed`."""
+    return ("at least %.1f MiB would be freed" if dry_run else "%.1f MiB freed") % (size / 2**20)
 
 
 def report(savings, dry_run=False):
@@ -76,7 +88,7 @@ def report(savings, dry_run=False):
     for what, before, after in savings:
         now = "?" if after is None else "%.1f" % (after / 2**20)
         lines.append("%-20s %8.1f MiB -> %s MiB" % (what, before / 2**20, now))
-    lines.append(("at least %.1f MiB would be freed" if dry_run else "%.1f MiB freed") % (freed(savings) / 2**20))
+    lines.append(freed_text(freed(savings), dry_run))
     return lines
 
 
@@ -155,12 +167,12 @@ def _objects_of_programs(data):
         return {os.path.basename(path) for paths in pool.map(debug_map, programs) for path in paths}
 
 
-def _compress(data, target, dry_run, log):
-    """Return the Saving."""
+def _compress(data, target, dry_run):
+    """Return the Saving, and a text if an error kept some files as they are (else None)."""
     todo = [item for item in data if item.size >= MIN_SIZE and not apfs.is_compressed(item.files[0][0])]
     before = sum(item.size for item in todo)
     if dry_run:
-        return Saving("compressed files", before, None)
+        return Saving("compressed files", before, None), None
     # A killed trim leaves this folder. We have the lock, so no other trim uses it.
     temporary = os.path.join(target, TEMPORARY)
     shutil.rmtree(temporary, ignore_errors=True)
@@ -179,9 +191,8 @@ def _compress(data, target, dry_run, log):
             after = sum(pool.map(job, range(len(todo)), todo))
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
-    if errors:
-        log("warning: %d files stay as they are. The first error: %s" % (len(errors), errors[0]))
-    return Saving("compressed files", before, after)
+    problem = "%d files stay as they are. The first error: %s" % (len(errors), errors[0]) if errors else None
+    return Saving("compressed files", before, after), problem
 
 
 def _compress_one(item, copy):

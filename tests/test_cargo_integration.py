@@ -178,7 +178,8 @@ class TrimIdleTest(CargoCase):
         used, new = (worktree.new_worktree(self.donor, name, log=self.lines.append) for name in ("used", "new"))
         self.edit(used)
         sample.cargo(used, *TEST)
-        for full_after, end in ((3600, "MiB freed, the incremental data stays"), (0, "MiB freed")):
+        for full_after, end in ((3600, "MiB freed, the incremental data stays"),
+                                (0, "MiB freed, the incremental data is deleted")):
             with self.subTest(end):
                 texts = self.trim_idle(full_after)
                 self.assertTrue(texts["used"].endswith(end), texts)

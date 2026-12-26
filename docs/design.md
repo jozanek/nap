@@ -500,9 +500,16 @@ the time since the last build. No other program has to tell nap anything, so thi
 works for a worktree that nap did not make.
 
 **A new worktree is not idle.** `restore` keeps the file times of the donor, and it makes
-the folder `target` after the last of these files. So if no file is newer than the
-folder, cargo has not built there. Such a worktree has almost no data of its own. A full
-trim would only delete its incremental data, and make its first build slow.
+the profile folder (`target/debug`) after the last of these files. So if no file is newer
+than that folder, cargo has not built there. Such a worktree has almost no data of its own.
+A full trim would only delete its incremental data, and make its first build slow. The time
+of `target` itself does not work: `restore` makes it first, and then waits for a build in
+the donor.
+
+**nap can see most donors.** `nap build` writes `target/nap.json`, and `restore` copies the
+file with its old time. So it is newer than the profile folder only where `nap build` ran.
+`trim-idle` skips all these worktrees, so a second donor or a wrong DONOR does no harm. A
+donor that was built with plain cargo has no such mark. For it, the user must name DONOR.
 
 **We hold the locks of cargo while we look.** Then no build can start between the look
 and the trim. `trim-idle` never waits for a lock. If a build has it, the worktree is in use.
@@ -510,7 +517,14 @@ and the trim. `trim-idle` never waits for a lock. If a build has it, the worktre
 **`target/nap-idle.json` says what is done.** It holds the time of the last build and the
 kind of the trim. Some files do not get smaller, and without this file each run would
 compress them again. After a full trim, we look for the newest file again, because it can
-be in the incremental data that is gone.
+be in the incremental data that is gone. If some files failed, we do not write it, so the
+next run tries them again.
+
+**After 24 hours, the incremental data goes too.** Our goal is to save 80% against plain
+cargo, with the donor included. With 3 worktrees, the first trim saves 69% and 74% in our
+two projects. Only the full trim reaches the goal, with 83% and 80%. The price is one slow
+build after the next edit, about 35 s more in the smaller project. 24 hours means "not used
+today". We did not measure other times.
 
 **On a full disk, the incremental data goes at once.** `ditto` writes the compressed copy
 before nap deletes the file. In our test on a volume with no free space, the trim that

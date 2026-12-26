@@ -198,11 +198,14 @@ class Files(WithFolders):
             thread.start()
             self.assertTrue(waiting.wait(10))
             self.assertFalse(os.path.exists(os.path.join(self.new, "target")))
+            # That build ends with these files. They are newer than the restore, but they are no build in NEW.
             put(os.path.join(self.old, "target", "debug", "incremental", "app-1", "s-1", "dep-graph.bin"), "new")
+            build._save(self.old, build.Saved([["test", "--no-run"]], True))
         thread.join(10)
-        self.assertTrue(self.target(self.new))
-        # The file from the end of that build is not a build in NEW.
-        self.assertIsNone(idle.last_build(os.path.join(self.new, "target")))
+        target = os.path.join(self.new, "target")
+        self.assertTrue(os.path.exists(os.path.join(target, build.FILE)))
+        self.assertEqual((idle.last_build(target), build.ran_in(target)), (None, False))
+        self.assertTrue(build.ran_in(os.path.join(self.old, "target")))
 
 
 class Failure(WithFolders):
