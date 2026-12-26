@@ -1,0 +1,258 @@
+## without a build
+
+$ nap build /base/wt-donor
+err: error: /base/wt-donor has no saved cargo commands. Give one, for example `nap build /base/wt-donor -- test --no-run`.
+exit code 2
+
+$ nap trim /base/wt-donor
+err: error: There is no cargo build in /base/wt-donor/target.
+exit code 2
+
+$ nap status /base/wt-donor /base/other
+out: PROBLEM: There is no cargo build in /base/wt-donor/target. Build OLD, for example with `nap build /base/wt-donor -- test --no-run`.
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/other
+err: error: There is no cargo build in /base/wt-donor/target. Build OLD, for example with `nap build /base/wt-donor -- test --no-run`.
+exit code 2
+
+$ nap new /base/wt-donor feature/login
+err: error: There is no cargo build in /base/wt-donor/target. Build OLD, for example with `nap build /base/wt-donor -- test --no-run`.
+exit code 2
+
+## build
+
+$ nap build /base/wt-donor -- publish
+err: error: `cargo publish` is no build command. Use one of these: bench, build, check, clippy, nextest, test.
+exit code 2
+
+$ nap build /base/wt-donor -- test --no-run
+out: cargo test --no-run
+err: note: the build failed, so the flags were not saved. Give them again.
+exit code 101
+
+$ nap build /base/wt-donor -- test --no-run
+out: cargo test --no-run
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+$ nap build /base/wt-donor -- clippy --features a b
+out: cargo clippy --features 'a b'
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+$ nap build /base/wt-donor
+out: cargo test --no-run
+out: cargo clippy --features 'a b'
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+## restore
+
+$ nap status /base/wt-donor /base/other
+out: warning: The first build in NEW compiles your own packages in full. It would be faster with nap's rustc wrapper. Put these lines in /base/.cargo/config.toml and run `nap build /base/wt-donor`:
+out: [build]
+out: rustc-wrapper = "/nap/cargo/nap-rustc"
+out: ok: `nap restore` can use this donor
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/other
+out: 1. clone target
+out: 2. leave out your own packages: app, helper
+out: Now run cargo in /base/other.
+out: The donor has the build of these commands:
+out:   cargo test --no-run
+out:   cargo clippy --features 'a b'
+err: warning: The first build in NEW compiles your own packages in full. It would be faster with nap's rustc wrapper. Put these lines in /base/.cargo/config.toml and run `nap build /base/wt-donor`:
+err: [build]
+err: rustc-wrapper = "/nap/cargo/nap-rustc"
+exit code 0
+
+$ nap status /base/wt-donor /base/other
+out: PROBLEM: /base/other/target exists already. Build in it with cargo, or remove the folder and restore again.
+out: warning: The first build in NEW compiles your own packages in full. It would be faster with nap's rustc wrapper. Put these lines in /base/.cargo/config.toml and run `nap build /base/wt-donor`:
+out: [build]
+out: rustc-wrapper = "/nap/cargo/nap-rustc"
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap restore /base/wt-donor /base/other
+err: error: /base/other/target exists already. Build in it with cargo, or remove the folder and restore again.
+exit code 2
+
+$ nap restore /base/wt-donor /base/wt-donor
+err: error: OLD and NEW are the same folder: /base/wt-donor. Give another folder as NEW.
+exit code 2
+
+$ nap restore /base/wt-donor /base/missing
+err: error: /base/missing is not a folder. Make the worktree first.
+exit code 2
+
+$ nap status /base/wt-donor /base/other
+out: warning: The first build in NEW compiles your own packages in full. `nap build /base/wt-donor` prevents this for the next worktree.
+out: ok: `nap restore` can use this donor
+out: ok: both worktrees are at the same commit
+exit code 0
+
+$ nap build /base/wt-donor
+out: cargo test --no-run
+out: cargo clippy --features 'a b'
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+$ nap status /base/wt-donor /base/other
+out: ok: `nap restore` can use this donor
+out: ok: both worktrees are at the same commit
+exit code 0
+
+## new and refresh
+
+$ nap new /base/wt-donor feature/login
+out: new branch feature/login at COMMIT in /base/feature-login
+out: 1. clone target
+out: 2. leave out your own packages: app, helper
+out: Created worktree: /base/feature-login
+out: Now run cargo in /base/feature-login.
+out: The donor has the build of these commands:
+out:   cargo test --no-run
+out:   cargo clippy --features 'a b'
+exit code 0
+
+$ nap new /base/wt-donor feature/login
+err: error: /base/feature-login exists already
+exit code 2
+
+$ nap status /base/wt-donor /base/other
+out: ok: `nap restore` can use this donor
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+$ nap refresh /base/wt-donor
+out: fetch origin main
+out: donor is at COMMIT first
+out: cargo test --no-run
+out: cargo clippy --features 'a b'
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+$ nap refresh /base/wt-donor
+out: fetch origin main
+out: donor is at COMMIT first
+out: cargo test --no-run
+exit code 101
+
+$ nap refresh /base/wt-donor
+err: error: /base/wt-donor has uncommitted changes. A donor must stay clean.
+exit code 2
+
+## trim
+
+$ nap trim /base/other --dry-run
+out: incremental data          0.2 MiB -> 0.0 MiB
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.2 MiB -> ? MiB
+out: at least 0.2 MiB would be freed
+exit code 0
+
+$ nap trim /base/other --keep-incremental
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.4 MiB -> 0.0 MiB
+out: 0.4 MiB freed
+exit code 0
+
+$ nap trim /base/other
+out: incremental data          0.0 MiB -> 0.0 MiB
+out: unused object files       0.0 MiB -> 0.0 MiB
+out: compressed files          0.0 MiB -> 0.0 MiB
+out: 0.0 MiB freed
+exit code 0
+
+$ nap trim-idle /base/wt-donor
+out: /base/wt-donor: skipped, it is the donor
+out: /base/feature-login: skipped, it has no build of its own yet
+out: /base/other: skipped, the last build was 10 minutes ago
+out: 0.0 MiB freed
+exit code 0
+
+$ nap trim-idle /base/wt-donor --dry-run
+out: /base/wt-donor: skipped, it is the donor
+out: /base/feature-login: skipped, it has no build of its own yet
+out: /base/other: at least 0.0 MiB would be freed, the incremental data stays
+out: at least 0.0 MiB would be freed
+exit code 0
+
+$ nap trim-idle /base/wt-donor
+out: /base/wt-donor: skipped, it is the donor
+out: /base/feature-login: skipped, it has no build of its own yet
+out: /base/other: 0.4 MiB freed, the incremental data stays
+out: 0.4 MiB freed
+exit code 0
+
+$ nap trim-idle /base/wt-donor
+out: /base/wt-donor: skipped, it is the donor
+out: /base/feature-login: skipped, it has no build of its own yet
+out: /base/other: skipped, it is trimmed already
+out: 0.0 MiB freed
+exit code 0
+
+$ nap trim-idle /base/wt-donor
+out: /base/wt-donor: skipped, it is the donor
+out: /base/feature-login: skipped, it has no build of its own yet
+out: /base/other: 0.0 MiB freed, the incremental data is deleted
+out: 0.0 MiB freed
+exit code 0
+
+## a bad donor
+
+$ nap status /base/wt-donor /base/other
+out: PROBLEM: OLD has its dependencies in /base/wt-donor/vendor. nap can not restore such a project. Build NEW with cargo.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: OLD has 1 uncommitted changes
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+$ nap status /base/wt-donor /base/other
+out: PROBLEM: /base/wt-donor/target is a symlink. Use a real folder.
+out: commits differ: 1 file changed, 1 insertion(+)
+out: note: OLD has 1 uncommitted changes
+out: note: NEW has 1 uncommitted changes
+exit code 0
+
+## only for Swift
+
+$ nap build /base/wt-donor --no-tests
+err: error: `--no-tests` does nothing for a cargo project.
+exit code 2
+
+$ nap test /base/wt-donor
+err: error: `nap test` is for Swift packages. Run `cargo test` in /base/wt-donor.
+exit code 2
+
+$ nap restore /base/wt-donor /base/other --no-tests
+err: error: `--no-tests` does nothing for a cargo project.
+exit code 2
+
+$ nap restore /base/wt-donor /base/other -- -Xswiftc -DX
+err: error: a flag after `--` does nothing for a cargo project.
+exit code 2
+
+$ nap trim /base/wt-donor --configuration debug
+err: error: `--configuration` does nothing for a cargo project.
+exit code 2
+
+$ nap doctor /base/wt-donor
+err: error: `nap doctor` is for Swift packages.
+exit code 2
