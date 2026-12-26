@@ -16,6 +16,10 @@ class CargoError(Exception):
     pass
 
 
+class Busy(CargoError):
+    """Another process holds a lock, and the caller does not want to wait."""
+
+
 def is_project(root):
     """Is ROOT a cargo project? A folder that is also a Swift package counts as a Swift package."""
     return (os.path.isfile(os.path.join(root, "Cargo.toml"))
@@ -32,17 +36,28 @@ def profiles(target):
     ]
 
 
+def birth(target):
+    """The time when TARGET got its first profile folder. If it has none, no file is newer than the result.
+
+    A newer file comes from a command in this worktree. `restore` makes the profile folders when no build runs in
+    the donor, and the files from there keep their older times. The time of the folder TARGET does not tell us
+    this: `restore` makes it first, and only then waits for a build in the donor.
+    """
+    return min((os.stat(profile).st_birthtime for profile in profiles(target)), default=float("inf"))
+
+
 def cargo_locks(target):
     """The lock files of all cargo commands that can write in TARGET."""
     return [os.path.join(profile, name) for profile in profiles(target) for name in CARGO_LOCKS]
 
 
 @contextlib.contextmanager
-def locked(paths, *, exclusive, log):
+def locked(paths, *, exclusive, log, wait=True):
     """Hold a lock on each of PATHS (files or folders). Wait if another process holds one.
 
     `exclusive`: we write. Without it we only read, and other readers can go on.
     While we wait, we hold no lock. So two commands never wait for each other.
+    `wait`: with False, raise Busy in place of the wait.
     """
     kind = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
     files = {}
@@ -51,8 +66,10 @@ def locked(paths, *, exclusive, log):
             files[path] = os.open(path, os.O_RDONLY if os.path.isdir(path) else os.O_RDONLY | os.O_CREAT, 0o644)
         busy = _first_busy(files, kind)
         while busy:
-            log("waiting for another cargo or nap command in %s"
-                % (busy if os.path.isdir(busy) else os.path.dirname(busy)))
+            folder = busy if os.path.isdir(busy) else os.path.dirname(busy)
+            if not wait:
+                raise Busy("another cargo or nap command runs in %s" % folder)
+            log("waiting for another cargo or nap command in %s" % folder)
             for f in files.values():
                 fcntl.flock(f, fcntl.LOCK_UN)
             fcntl.flock(files[busy], kind)

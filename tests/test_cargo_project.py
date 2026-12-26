@@ -121,6 +121,13 @@ class Locks(WithFolder):
             with self.assertRaises(BlockingIOError):
                 fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
 
+    def test_without_a_wait_a_busy_lock_is_an_error_and_no_lock_stays(self):
+        self.other_process(self.two, fcntl.LOCK_SH)
+        with self.assertRaisesRegex(project.Busy, "another cargo or nap command runs in " + self.base):
+            with project.locked([self.one, self.two], exclusive=True, log=self.fail, wait=False):
+                self.fail("we do not have the lock")
+        self.assertTrue(self.is_free(self.one))
+
     def test_a_writer_waits_and_holds_no_other_lock_meanwhile(self):
         other = self.other_process(self.two, fcntl.LOCK_SH)
         held = []

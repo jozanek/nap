@@ -34,6 +34,14 @@ def load(root):
     return Saved(data["commands"], data["wrapper"])
 
 
+def ran_in(target):
+    """Did `nap build` run in the worktree of TARGET? If not, but its donor has the file, `restore` copied it."""
+    try:
+        return os.stat(os.path.join(target, FILE)).st_mtime > project.birth(target)
+    except FileNotFoundError:
+        return False
+
+
 def _save(root, saved):
     with open(os.path.join(root, project.TARGET, FILE), "w", encoding="utf-8") as f:
         json.dump(saved._asdict(), f, indent=1)
