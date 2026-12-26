@@ -11,7 +11,7 @@ from unittest import mock
 from nap.cargo import project
 
 from . import cargo_fake as fake
-from .util import hide_cargo_settings, put
+from .util import files, hide_cargo_settings, put
 
 
 class WithFolder(unittest.TestCase):
@@ -52,18 +52,18 @@ class BuildFolder(WithFolder):
                 root = self.path("old" if old_layout else "new")
                 target = os.path.join(root, "target")
                 fake.make_build(root, old_layout=old_layout)
-                before = fake.files(target)
+                before = files(target)
                 project.delete_units(target, {"app", "helper"})
                 units = {name for name in before if name.startswith(("debug/build/", "debug/.fingerprint/"))}
-                self.assertEqual(before - fake.files(target), {name for name in units if "/dep" not in name})
+                self.assertEqual(before - files(target), {name for name in units if "/dep" not in name})
 
     def test_a_package_whose_name_starts_with_the_name_of_an_own_one_stays(self):
         target = self.path("target")
         for name in (".cargo-lock", "build/app-extra/%s/x" % fake.HASH, ".fingerprint/app-extra-%s/x" % fake.HASH):
             put(os.path.join(target, "debug", name))
-        before = fake.files(target)
+        before = files(target)
         project.delete_units(target, {"app"})
-        self.assertEqual(fake.files(target), before)
+        self.assertEqual(files(target), before)
 
 
 class OwnPackages(WithFolder):

@@ -9,15 +9,7 @@ import sys
 import tempfile
 import unittest
 
-from .util import make_root, write_priors
-
-CHECKOUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-
-def files(folder):
-    """The paths of all files in FOLDER, without the ones that Python makes."""
-    return {os.path.relpath(os.path.join(parent, name), folder)
-            for parent, _, names in os.walk(folder) for name in names if not name.endswith(".pyc")}
+from .util import CHECKOUT, files, make_root, write_priors
 
 
 @unittest.skipUnless(os.environ.get("NAP_SLOW") == "1", "slow: pip gets setuptools from the network")
@@ -37,7 +29,11 @@ class InstalledPackage(unittest.TestCase):
         assert r.returncode == 0, r.stdout + r.stderr
 
     def test_it_has_every_file(self):
-        self.assertEqual(files(os.path.join(self.installed, "nap")), files(os.path.join(CHECKOUT, "nap")))
+        # Python makes the `.pyc` files, and Finder makes `.DS_Store`.
+        installed, ours = (
+            {name for name in files(os.path.join(root, "nap")) if not name.endswith((".pyc", ".DS_Store"))}
+            for root in (self.installed, CHECKOUT))
+        self.assertEqual(installed, ours)
 
     def test_cargo_can_start_the_wrapper(self):
         self.assertTrue(os.access(os.path.join(self.installed, "nap", "cargo", "nap-rustc"), os.X_OK))

@@ -49,9 +49,3 @@ def make_build(root, profile="debug", old_layout=False):
         names += [os.path.join(profile, name % values) for name in unit]
     for name in names:
         put(os.path.join(target, name))
-
-
-def files(folder):
-    """The paths of all files in FOLDER."""
-    return {os.path.relpath(os.path.join(parent, name), folder)
-            for parent, _, names in os.walk(folder) for name in names}

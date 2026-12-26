@@ -15,7 +15,7 @@ from nap.swift.toolchain import Toolchain
 
 from . import cargo_fake as fake
 from .test_donor import other_volume
-from .util import git, hide_cargo_settings, put, read, warnings_in
+from .util import files, git, hide_cargo_settings, put, read, warnings_in
 
 # The real one: if nap asks it about a cargo project, it starts `swiftc`, and the check in `__init__.py` fails.
 TOOLCHAIN = Toolchain()
@@ -150,7 +150,7 @@ class Checks(WithFolders):
 
 class Files(WithFolders):
     def target(self, root):
-        return fake.files(os.path.join(root, "target"))
+        return files(os.path.join(root, "target"))
 
     def test_the_new_worktree_gets_the_dependencies_and_the_incremental_data(self):
         for profile in ("debug", "aarch64-apple-darwin/release"):

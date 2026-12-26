@@ -14,7 +14,7 @@ import sys
 import tempfile
 import unittest
 
-from .util import git, read
+from .util import CHECKOUT, git, read
 
 from nap.swift import build as swift_build, doctor, flags, manifest, relocate, restore, trim
 from nap.swift.toolchain import Toolchain
@@ -374,8 +374,7 @@ class KilledRestore(unittest.TestCase):
         """Kill a restore at STEP. Return the new worktree. Its `B.swift` differs from the one of the donor."""
         root = os.path.join(self.base, name)
         write_package(root, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
-        checkout = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        r = subprocess.run([sys.executable, "-c", KILLED_RESTORE, step, self.donor, root], cwd=checkout)
+        r = subprocess.run([sys.executable, "-c", KILLED_RESTORE, step, self.donor, root], cwd=CHECKOUT)
         self.assertEqual(r.returncode, -signal.SIGKILL)
         return root
 
