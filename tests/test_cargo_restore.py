@@ -11,10 +11,14 @@ from unittest import mock
 from nap import donor, status
 from nap.cargo import build, project, restore
 from nap.restore import RestoreError
+from nap.toolchain import Toolchain
 
 from . import cargo_fake as fake
 from .test_donor import other_volume
 from .util import git, hide_cargo_settings, put, read, warnings_in
+
+# The real one: if nap asks it about a cargo project, it starts `swiftc`, and the check in `__init__.py` fails.
+TOOLCHAIN = Toolchain()
 
 
 class WithFolders(unittest.TestCase):
@@ -113,7 +117,7 @@ class Checks(WithFolders):
             text = verdict.error()
             self.assertIn(start, text)
             self.assertTrue(text.endswith(end), text)  # the last sentence is the next step
-            self.assertEqual(status.status(self.old, self.new)[0], "PROBLEM: " + text)
+            self.assertEqual(status.status(TOOLCHAIN, self.old, self.new)[0], "PROBLEM: " + text)
             with self.assertRaises(RestoreError) as cm:
                 self.restore(force=True)
             self.assertEqual(str(cm.exception), text)
@@ -123,7 +127,7 @@ class Checks(WithFolders):
             text, = restore.check(self.old, self.new).warnings()
             self.assertIn(start, text)
             self.assertTrue(text.endswith(end), text)
-            self.assertEqual(status.status(self.old, self.new)[:2],
+            self.assertEqual(status.status(TOOLCHAIN, self.old, self.new)[:2],
                              ["warning: " + text, "ok: `nap restore` can use this donor"])
             self.restore()
             self.assertEqual(warnings_in(self.lines), ["warning: " + text])

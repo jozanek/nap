@@ -17,10 +17,12 @@ import unittest
 from .util import git, read
 
 from nap import doctor, flags, manifest, relocate, restore, swift, trim
+from nap.toolchain import Toolchain
 
+TOOLCHAIN = Toolchain()
 SLOW = os.environ.get("NAP_SLOW") == "1" and sys.platform == "darwin" and shutil.which("swift")
 # nap needs a swift-driver that knows -enable-incremental-file-hashing (Swift 6.3, Xcode 26).
-HASHING = bool(SLOW) and swift.supports_hashing()
+HASHING = bool(SLOW) and TOOLCHAIN.supports_hashing()
 
 PACKAGE = """// swift-tools-version: 5.9
 import PackageDescription
@@ -148,7 +150,7 @@ def module_files_with(root, folder):
 
 
 def build(root, extra=()):
-    r = swift.build(root, capture=True, extra=extra)
+    r = swift.build(TOOLCHAIN, root, capture=True, extra=extra)
     assert r.returncode == 0, r.stdout + r.stderr
     return r.stdout + r.stderr
 
@@ -191,7 +193,7 @@ class EndToEnd(unittest.TestCase):
 
     def test_restore_without_flags_skips_unchanged_files_and_builds_changed_ones(self):
         b = self.new_root("wt-b", {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
-        result = restore.restore(self.a, b, log=quiet)  # the flags come from wt-a
+        result = restore.restore(TOOLCHAIN, self.a, b, log=quiet)  # the flags come from wt-a
         self.assertEqual({s for _, s in result}, {"patched"})
         self.assertEqual(flags.load(b), flags.load(self.a))
         out = build(b, VERBOSE)
@@ -203,15 +205,15 @@ class EndToEnd(unittest.TestCase):
     def test_explicit_flags_get_the_hashing_flag_too(self):
         g = self.new_root("wt-g")
         # `-v` does not change the compiler hash, so only the hashing flag decides.
-        result = restore.restore(self.a, g, ["-Xswiftc", "-v"], log=quiet)
+        result = restore.restore(TOOLCHAIN, self.a, g, ["-Xswiftc", "-v"], log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"})
         self.assertIn(flags.HASHING_FLAG, flags.load(g)[1])
 
     def test_swift_test_uses_the_saved_flags_and_does_not_compile_again(self):
         b = self.new_root("wt-t")
-        restore.restore(self.a, b, log=quiet)
+        restore.restore(TOOLCHAIN, self.a, b, log=quiet)
         build(b)
-        r = swift.test(b, ["--filter", "TinyTests"], capture=True)
+        r = swift.test(TOOLCHAIN, b, ["--filter", "TinyTests"], capture=True)
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
         self.assertNotIn("Compiling Tiny", out)
@@ -219,7 +221,7 @@ class EndToEnd(unittest.TestCase):
     def test_changed_flag_means_full_rebuild_and_correct_result(self):
         c = self.new_root("wt-c")
         _, saved = flags.load(self.a)
-        result = restore.restore(self.a, c, saved + ["-Xswiftc", "-DEXTRA"], log=quiet)
+        result = restore.restore(TOOLCHAIN, self.a, c, saved + ["-Xswiftc", "-DEXTRA"], log=quiet)
         self.assertEqual({s for _, s in result}, {"command line changed"})
         out = build(c, VERBOSE)
         self.assertIn("different arguments", out)
@@ -227,7 +229,7 @@ class EndToEnd(unittest.TestCase):
 
     def test_trim_deletes_the_binary_and_the_build_makes_it_again(self):
         d = self.new_root("wt-d")
-        restore.restore(self.a, d, log=quiet)
+        restore.restore(TOOLCHAIN, self.a, d, log=quiet)
         build(d)
         binary = os.path.join(d, ".build", "debug", "tiny-cli")
         self.assertTrue(os.path.exists(binary))
@@ -250,21 +252,21 @@ class EndToEnd(unittest.TestCase):
     def test_flags_that_match_are_saved_in_a_donor_that_has_none(self):
         donor = self.plain_donor("wt-h")
         new = self.new_root("wt-i")
-        result = restore.restore(donor, new, ["-Xswiftc", "-enable-incremental-file-hashing"], log=quiet)
+        result = restore.restore(TOOLCHAIN, donor, new, ["-Xswiftc", "-enable-incremental-file-hashing"], log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"})
         self.assertEqual(flags.load(donor), flags.load(new))  # the donor was adopted
 
     def test_flags_that_do_not_match_are_not_saved_in_the_donor(self):
         donor = self.plain_donor("wt-j")
         new = self.new_root("wt-k")
-        restore.restore(donor, new, ["-Xswiftc", "-DEXTRA"], log=quiet)
+        restore.restore(TOOLCHAIN, donor, new, ["-Xswiftc", "-DEXTRA"], log=quiet)
         self.assertIsNone(flags.load(donor))
 
     def test_restore_refuses_a_path_of_another_length(self):
         e = os.path.join(self.base, "wt-eee")
         write_package(e)
         with self.assertRaises(restore.RestoreError):
-            restore.restore(self.a, e, log=quiet)
+            restore.restore(TOOLCHAIN, self.a, e, log=quiet)
 
 
 @unittest.skipUnless(SLOW, "set NAP_SLOW=1 (needs macOS and Swift)")
@@ -290,13 +292,13 @@ class AnyToolchain(unittest.TestCase):
         a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         write_package(a)
         write_package(b)
-        r = swift.build(a, ["-c", "release"], build_tests=False, capture=True)
+        r = swift.build(TOOLCHAIN, a, ["-c", "release"], build_tests=False, capture=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         path = manifest.manifest_path(a, "release")
         self.assertIn("-whole-module-optimization", read(path, "r"))
         self.assertEqual(list(manifest.compile_commands(path)), [])
         with self.assertRaisesRegex(restore.RestoreError, "has no Swift module"):
-            restore.restore(a, b, log=quiet)
+            restore.restore(TOOLCHAIN, a, b, log=quiet)
 
     def test_restore_without_file_hashing_skips_unchanged_files_and_builds_changed_ones(self):
         # The way for toolchains before Swift 6.3: copy the file times of unchanged files.
@@ -304,14 +306,15 @@ class AnyToolchain(unittest.TestCase):
         self.addCleanup(shutil.rmtree, base, True)
         a, b = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         write_package(a)
-        r = swift.build(a, capture=True, hashing=False)
+        toolchain = Toolchain(hashing=False)
+        r = swift.build(toolchain, a, capture=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn(flags.HASHING_FLAG, flags.load(a)[1])
         # b is written later, so all its files have new file times, like a fresh git checkout
         write_package(b, {"Sources/Tiny/B.swift": "public func b() -> Int { 3 }\n"})
-        result = restore.restore(a, b, hashing=False, log=quiet)
+        result = restore.restore(toolchain, a, b, log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"})
-        r = swift.build(b, capture=True, extra=VERBOSE, hashing=False)
+        r = swift.build(toolchain, b, capture=True, extra=VERBOSE)
         out = r.stdout + r.stderr
         self.assertEqual(r.returncode, 0, out)
         self.assertNotIn("different arguments", out)
@@ -324,6 +327,8 @@ class AnyToolchain(unittest.TestCase):
 KILLED_RESTORE = """
 import os, signal, sys
 from nap import restore
+from nap.toolchain import Toolchain
+TOOLCHAIN = Toolchain()
 step, old, new = sys.argv[1:]
 
 def kill(*args, **kwargs):
@@ -341,12 +346,12 @@ fix_hashes = restore.fix_hashes
 if step == "relocate":
     restore.relocate.relocate = kill
 elif step == "plan":
-    restore.swift.build_command = kill
+    TOOLCHAIN.plan = kill
 elif step == "hashes":
     restore.fix_hashes = kill
 elif step == "half a record":
     restore.fix_hashes = in_fix_hashes
-restore.restore(old, new, log=lambda *_: None)
+restore.restore(TOOLCHAIN, old, new, log=lambda *_: None)
 """
 
 
@@ -377,7 +382,7 @@ class KilledRestore(unittest.TestCase):
     def test_before_build_appears_the_restore_can_run_again(self):
         root = self.killed("relocate", "wt-b")
         self.assertFalse(os.path.exists(os.path.join(root, ".build")))
-        self.assertEqual({s for _, s in restore.restore(self.donor, root, log=quiet)}, {"patched"})
+        self.assertEqual({s for _, s in restore.restore(TOOLCHAIN, self.donor, root, log=quiet)}, {"patched"})
         build(root)
         self.assertEqual(run_tool(root), "4")  # 1 + 3: the changed file is in the binary
 
@@ -412,14 +417,14 @@ class FolderNames(unittest.TestCase):
             with self.subTest(name=name):
                 root = os.path.join(self.base, name)
                 write_package(root)
-                result = restore.restore(self.donor, root, log=quiet)
+                result = restore.restore(TOOLCHAIN, self.donor, root, log=quiet)
                 self.assertTrue(result)
                 self.assertEqual({s for _, s in result}, {"patched"}, result)
 
     def test_the_build_after_such_a_restore_does_not_start_again(self):
         root = os.path.join(self.base, "wt.c")
         write_package(root)
-        restore.restore(self.donor, root, log=quiet)
+        restore.restore(TOOLCHAIN, self.donor, root, log=quiet)
         out = build(root, VERBOSE)
         self.assertNotIn("different arguments", out)
         self.assertRegex(out, r"Skipping input:.*A\.swift")
@@ -446,7 +451,7 @@ class NonAsciiRoot(unittest.TestCase):
         write_package(new)
         before = module_files_with(self.donor, os.path.join(self.donor, ".build"))
         self.assertGreater(before, 0)  # clang stores the root in its module files
-        result = restore.restore(self.donor, new, log=quiet)
+        result = restore.restore(TOOLCHAIN, self.donor, new, log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"}, result)
         self.assertEqual(module_files_with(self.donor, os.path.join(new, ".build")), 0)
         self.assertEqual(module_files_with(new, os.path.join(new, ".build")), before)
@@ -455,7 +460,7 @@ class NonAsciiRoot(unittest.TestCase):
         new = os.path.join(self.base, "jörg", "wt-é")
         write_package(new)
         with self.assertRaises(restore.RestoreError):
-            restore.restore(self.donor, new, log=quiet)
+            restore.restore(TOOLCHAIN, self.donor, new, log=quiet)
         self.assertFalse(os.path.exists(os.path.join(new, ".build")))
 
 
@@ -482,7 +487,7 @@ class SiblingFolder(unittest.TestCase):
         donor_build, new_build = os.path.join(self.donor, ".build"), os.path.join(new, ".build")
         before = (files_with(self.lib, donor_build), module_files_with(self.lib, donor_build))
         self.assertGreater(min(before), 0)  # the build stores the library's path in bytes and in module files
-        result = restore.restore(self.donor, new, log=quiet)
+        result = restore.restore(TOOLCHAIN, self.donor, new, log=quiet)
         self.assertEqual({s for _, s in result}, {"patched"}, result)
         self.assertEqual((files_with(self.lib, new_build), module_files_with(self.lib, new_build)), before)
         wrong = os.path.join(self.base, "wt-b lib")
@@ -514,7 +519,7 @@ class DependencyIdentity(unittest.TestCase):
     def restored_build(self, name, dependency):
         root = os.path.join(self.base, name)
         write_package(root, uses_swift_library(dependency))
-        restore.restore(self.donor, root, log=quiet)
+        restore.restore(TOOLCHAIN, self.donor, root, log=quiet)
         return build(root, VERBOSE)
 
     def test_a_dependency_with_the_same_identity_is_not_compiled_again(self):
@@ -559,7 +564,7 @@ class GitDependency(unittest.TestCase):
     def restored(self, name, dependency):
         root = os.path.join(self.base, name)
         write_package(root, uses_swift_library(dependency, self.urls[dependency]))
-        restore.restore(self.donor, root, log=quiet)
+        restore.restore(TOOLCHAIN, self.donor, root, log=quiet)
         return root
 
     def test_the_checkout_is_patched_and_keeps_its_mode_and_the_dependency_is_reused(self):
@@ -595,7 +600,7 @@ class GitDependency(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         build(donor)
         write_package(root, uses_swift_library("lib-two"))
-        restore.restore(donor, root, log=quiet)
+        restore.restore(TOOLCHAIN, donor, root, log=quiet)
         out = build(root, VERBOSE)
         self.assertNotRegex(out, r"Skipping input:.*Lib\.swift")
         self.assertRegex(out, r"Compiling.*Lib\.swift")
@@ -629,7 +634,7 @@ class DonorWorkflow(unittest.TestCase):
     def test_new_makes_a_worktree_of_the_right_length_with_a_valid_build(self):
         from nap import worktree
 
-        path = worktree.new_worktree(self.donor, "feature/login", log=quiet)
+        path = worktree.new_worktree(TOOLCHAIN, self.donor, "feature/login", log=quiet)
         self.assertEqual(len(path), len(self.donor))
         self.assertEqual(git(path, "rev-parse", "--abbrev-ref", "HEAD"), "feature/login")
         self.assertEqual(git(path, "rev-parse", "HEAD"), git(self.donor, "rev-parse", "HEAD"))
@@ -648,7 +653,7 @@ class DonorWorkflow(unittest.TestCase):
             f.write("public func b() -> Int { 5 }\n")
         git(other, "commit", "-am", "change b")
         git(other, "push", "origin", "main")
-        self.assertEqual(worktree.refresh(self.donor, log=quiet), 0)
+        self.assertEqual(worktree.refresh(TOOLCHAIN, self.donor, log=quiet), 0)
         self.assertEqual(git(self.donor, "rev-parse", "HEAD"), git(other, "rev-parse", "HEAD"))
         self.assertEqual(run_tool(self.donor), "6")  # 1 + 5
 
@@ -662,7 +667,7 @@ class DonorWorkflow(unittest.TestCase):
             f.write(text + "// local change\n")
         try:
             with self.assertRaises(worktree.WorktreeError):
-                worktree.refresh(self.donor, log=quiet)
+                worktree.refresh(TOOLCHAIN, self.donor, log=quiet)
         finally:
             git(self.donor, "checkout", "--", "Sources/Tiny/A.swift")
 

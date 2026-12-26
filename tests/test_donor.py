@@ -7,8 +7,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import donor, flags, restore, status, swift
+from nap import donor, flags, restore, status
+from nap.toolchain import ToolchainError
 
+from .fake_toolchain import FakeToolchain
 from .util import warnings_in, write
 
 HASHING_FLAG = "-enable-incremental-file-hashing"
@@ -287,18 +289,16 @@ class SameAnswer(WithFolders):
 
     def restore_error(self, **kwargs):
         """The error of `restore`. A restore that gets past the checks stops at the clone."""
-        with mock.patch.object(restore, "_run", side_effect=restore.RestoreError("at the clone")):
-            with self.assertRaises(restore.RestoreError) as cm:
-                restore.restore(self.old, self.new, hashing=True, **kwargs)
+        with self.assertRaises((restore.RestoreError, ToolchainError)) as cm:
+            restore.restore(FakeToolchain(fail="clone"), self.old, self.new, **kwargs)
         return str(cm.exception)
 
     def status(self):
-        with mock.patch.object(swift, "supports_hashing", return_value=True):
-            return status.status(self.old, self.new)
+        return status.status(FakeToolchain(), self.old, self.new)
 
     def test_a_good_donor(self):
         self.assertEqual(self.status(), ["ok: `nap restore` can use this donor"])
-        self.assertEqual(self.restore_error(log=lambda *_: None), "at the clone")
+        self.assertEqual(self.restore_error(log=lambda *_: None), "copying %s/.build failed (exit code 1)" % self.old)
 
     def test_a_bad_donor_or_folder(self):
         for break_it in (

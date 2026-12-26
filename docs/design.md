@@ -284,8 +284,9 @@ of the donor, or a move of the worktree.
 
 **`nap new` checks two times.** The first check runs before git changes, and it
 leaves out checks 3 and 7, because NEW does not exist yet. Then `restore` checks
-again. This is not a waste: the branch itself can hold a `.build` symlink. `new`
-gives the toolchain answer to `restore`, so `swiftc` starts only once.
+again. This is not a waste: the branch itself can hold a `.build` symlink. Both
+checks use the same `Toolchain` object. It remembers if the toolchain knows the
+hashing flag, so `swiftc` starts only once.
 
 ## A stopped restore
 

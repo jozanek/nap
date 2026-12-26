@@ -1,16 +1,21 @@
-"""`fix_hashes` on a made-up build folder (no Swift needed)."""
+"""`fix_hashes` and `restore` on a made-up build folder (no Swift needed)."""
 import contextlib
 import io
 import os
 import shutil
-import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
-from nap import argshash, cli, flags, manifest, restore, swift
+from nap import cli, doctor, flags, manifest, restore
+from nap.flags import HASHING, Settings
+from nap.toolchain import ToolchainError
 
-from .util import SWIFTC, TABLE, add_module, copy, git, make_root, priors_of, read, warnings_in, write, write_priors
+from .fake_toolchain import FakeToolchain
+from .util import (TABLE, add_module, arguments_hash, copy, git, make_root, priors_of, read, warnings_in, write,
+                   write_priors)
+
+DX = ["-Xswiftc", "-DX"]
 
 
 class FixHashes(unittest.TestCase):
@@ -27,7 +32,7 @@ class FixHashes(unittest.TestCase):
         old_hash = write_priors(old, old_args)
         self.clone_record(old, new)
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
-        new_hash = argshash.compute_hash(TABLE, new_args, argshash.swift_driver_path(SWIFTC))
+        new_hash = arguments_hash(new_args)
         data = read(priors_of(new))
         self.assertEqual(data.count(new_hash.encode()), 1)
         self.assertEqual(data.count(old_hash.encode()), 0)
@@ -162,35 +167,71 @@ class FixHashes(unittest.TestCase):
 
 
 class WithRoots(unittest.TestCase):
-    """OLD with a made-up build, and an empty NEW. `cp` runs; the plan step (`swift`) never runs."""
+    """OLD with a build of the fake toolchain and no saved flags, as after a plain `swift build`. NEW is empty."""
+
+    BUILT = Settings(True, DX + HASHING)
 
     def setUp(self):
         base = os.path.realpath(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, base, True)
-        self.old, _ = make_root(base, "wt-a")
-        self.new = os.path.join(base, "wt-b")
+        self.old, self.new = os.path.join(base, "wt-a"), os.path.join(base, "wt-b")
         os.makedirs(self.new)
-        self.commands = []
+        FakeToolchain().build(self.old, self.BUILT)
 
-    def fake_run(self, fail):
-        """A `subprocess.run` that adds every command to `self.commands` and fails the one that FAIL names."""
-        real_run = subprocess.run
-
-        def run(argv, **kwargs):
-            self.commands.append(argv)
-            if argv[0] == fail:
-                if fail == "cp":
-                    os.makedirs(argv[-1])  # cp stopped in the middle
-                raise subprocess.CalledProcessError(1, argv)
-            return real_run(argv, **kwargs)
-        return run
-
-    def restore(self, fail="swift", raw_flags=("-Xswiftc", "-DX"), **kwargs):
-        """Run `restore`. The command that FAIL names (`cp` or `swift`) fails."""
+    def restore(self, raw_flags=DX, hashing=True, fail=None, **kwargs):
+        """Run `restore` with a fake toolchain, `self.toolchain`. Its operation FAIL fails."""
         kwargs.setdefault("log", lambda *_: None)
-        with mock.patch.object(restore.subprocess, "run", side_effect=self.fake_run(fail)):
-            return restore.restore(self.old, self.new, list(raw_flags) if raw_flags else None,
-                                   hashing=False, **kwargs)
+        self.toolchain = FakeToolchain(hashing, fail)
+        return restore.restore(self.toolchain, self.old, self.new, raw_flags, **kwargs)
+
+
+class WholeRestore(WithRoots):
+    """A `restore` from its first step to its last one. `Decide` in `test_flags.py` tests the rule for the settings."""
+
+    def test_with_the_saved_flags_of_the_donor(self):
+        flags.save(self.old, self.BUILT)
+        self.assertEqual(self.restore(raw_flags=None), [("M", "patched")])
+        self.assertEqual(self.toolchain.calls[-1], ("plan", self.new, self.BUILT))
+        self.assertEqual(flags.load(self.new), self.BUILT)
+        self.assertEqual(doctor.doctor(self.new), [("M", "match")])
+        self.assertEqual(doctor.doctor(self.old), [("M", "match")])  # the donor is as it was
+        self.assertEqual(os.listdir(self.new), [".build"])
+
+    def test_given_flags_that_are_right_are_saved_in_the_donor(self):
+        self.assertEqual(self.restore(raw_flags=DX), [("M", "patched")])
+        self.assertEqual(flags.load(self.old), self.BUILT)
+        self.assertEqual(flags.load(self.new), self.BUILT)
+
+    def test_given_flags_that_are_wrong_are_not_saved_in_the_donor(self):
+        self.assertEqual(self.restore(raw_flags=["-Xswiftc", "-DY"]), [("M", "command line changed")])
+        self.assertIsNone(flags.load(self.old))
+        self.assertEqual(doctor.doctor(self.new), [("M", "no match")])  # so the driver compiles the module in full
+
+    def test_given_flags_do_not_replace_the_saved_flags_of_the_donor(self):
+        saved = Settings(False, DX + HASHING)
+        flags.save(self.old, saved)
+        self.assertEqual(self.restore(raw_flags=DX), [("M", "patched")])
+        self.assertEqual(flags.load(self.old), saved)
+        self.assertEqual(flags.load(self.new), self.BUILT)
+
+    def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
+        flags.save(self.old, self.BUILT)
+        self.restore(raw_flags=None, build_tests=False)
+        self.assertEqual(self.toolchain.calls[-1], ("plan", self.new, Settings(False, DX + HASHING)))
+        self.assertEqual(flags.load(self.new), Settings(False, DX + HASHING))
+
+    def test_the_file_times_are_copied_only_without_file_hashing(self):
+        for hashing, expected in ((False, 10**18), (True, 2 * 10**18)):
+            with self.subTest(hashing=hashing):
+                self.setUp()
+                built = Settings(True, DX + (HASHING if hashing else []))  # the flag is a part of the arguments hash
+                FakeToolchain(hashing).build(self.old, built)
+                for root, time in ((self.old, 10**18), (self.new, 2 * 10**18)):
+                    write(os.path.join(root, "same.swift"), b"x")
+                    os.utime(os.path.join(root, "same.swift"), ns=(time, time))
+                self.assertEqual(self.restore(hashing=hashing), [("M", "patched")])
+                self.assertEqual(os.stat(os.path.join(self.new, "same.swift")).st_mtime_ns, expected)
+                self.assertEqual(flags.load(self.new), built)
 
 
 SKIP_AS_ROOT = unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
@@ -209,14 +250,15 @@ class RestoreErrors(WithRoots):
     """A failed step ends in an error that says why, and leaves nothing in NEW."""
 
     def test_a_failed_copy_leaves_no_partial_folder(self):
-        with self.assertRaisesRegex(restore.RestoreError, r"copying .* failed \(exit code 1\)"):
-            self.restore(fail="cp")
+        with self.assertRaisesRegex(ToolchainError, r"copying .* failed \(exit code 1\)"):
+            self.restore(fail="clone")
         self.assertEqual(os.listdir(self.new), [])
 
     def test_a_failed_plan_says_why_and_removes_the_clone(self):
-        with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
-            self.restore(fail="swift")
+        with self.assertRaisesRegex(ToolchainError, r"planning the build .* failed \(exit code 1\)"):
+            self.restore(fail="plan")
         self.assertEqual(os.listdir(self.new), [])
+        self.assertIsNone(flags.load(self.old))  # nothing proved the given flags
 
     def test_a_system_error_in_a_step_removes_the_clone(self):
         error = PermissionError(13, "Permission denied", "/x/file.o")
@@ -253,10 +295,9 @@ class RestoreErrors(WithRoots):
         self.assertEqual(os.listdir(os.path.join(self.new, ".build")), ["keep.txt"])
 
     def test_a_retry_after_a_failed_copy_is_possible(self):
-        with self.assertRaises(restore.RestoreError):
-            self.restore(fail="cp")
-        with self.assertRaisesRegex(restore.RestoreError, "planning the build"):
-            self.restore(fail="swift")  # the second run got as far as the plan: no ".build exists already"
+        with self.assertRaises(ToolchainError):
+            self.restore(fail="clone")
+        self.assertEqual(self.restore(), [("M", "patched")])
 
     def make_one_folder_that_stays(self):
         """Add a read-only folder with a file, and 30 folders with a file, to OLD's build.
@@ -285,8 +326,8 @@ class RestoreErrors(WithRoots):
         self.make_one_folder_that_stays()
         clone = os.path.join(self.new, ".build")
         lines = []
-        with self.assertRaisesRegex(restore.RestoreError, r"planning the build .* failed \(exit code 1\)"):
-            self.restore(fail="swift", log=lines.append)  # the first error is the one we raise
+        with self.assertRaisesRegex(ToolchainError, r"planning the build .* failed \(exit code 1\)"):
+            self.restore(fail="plan", log=lines.append)  # the first error is the one we raise
         self.assertEqual(files_under(clone), [os.path.join("read-only", "file")])  # all else is removed
         warnings = warnings_in(lines)
         self.assertEqual(len(warnings), 1, lines)
@@ -306,10 +347,11 @@ class RestoreErrors(WithRoots):
 
     def test_a_clone_that_never_existed_is_no_problem(self):
         lines = []
-        with mock.patch.object(restore, "_run", side_effect=restore.RestoreError("boom")):
-            with self.assertRaisesRegex(restore.RestoreError, "boom"):
+        with mock.patch.object(FakeToolchain, "clone", side_effect=FileNotFoundError(2, "No such file", "cp")):
+            with self.assertRaises(FileNotFoundError):
                 self.restore(log=lines.append)
         self.assertEqual(warnings_in(lines), [])
+        self.assertEqual(os.listdir(self.new), [])
 
     def test_a_build_folder_in_new_stays_when_the_restore_is_refused(self):
         build = os.path.join(self.new, ".build")
@@ -321,10 +363,8 @@ class RestoreErrors(WithRoots):
 
     def test_the_command_line_shows_the_error_and_no_traceback(self):
         err = io.StringIO()
-        with mock.patch.object(swift, "supports_hashing", return_value=False), \
-                mock.patch.object(restore.subprocess, "run", side_effect=self.fake_run("swift")):
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
-                code = cli.main(["restore", self.old, self.new, "--", "-Xswiftc", "-DX"])
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = cli.main(["restore", self.old, self.new, "--"] + DX, FakeToolchain(fail="plan"))
         self.assertEqual(code, 2)
         self.assertRegex(err.getvalue(), r"^error: planning the build .* failed \(exit code 1\)\n$")
 
@@ -341,12 +381,12 @@ class CloneInAPrivateFolder(WithRoots):
         real_relocate = restore.relocate.relocate
         with mock.patch.object(restore.relocate, "relocate", side_effect=lambda *a: look() or real_relocate(*a)), \
                 mock.patch.object(restore, "_remove"):  # a kill: no cleanup runs
-            with self.assertRaises(restore.RestoreError):
-                self.restore(fail="swift")
+            with self.assertRaises(ToolchainError):
+                self.restore(fail="plan")
         self.assertEqual(states, [False])
         build = os.path.join(self.new, ".build")
         self.assertEqual(read(os.path.join(build, "f.d")), os.fsencode(self.new) + b"/a.swift")
-        self.assertEqual(flags.load(self.new).flags, ["-Xswiftc", "-DX"])  # the given flags, before the plan
+        self.assertEqual(flags.load(self.new), self.BUILT)  # from the given flags, before the plan
 
     def test_git_does_not_show_the_private_folder(self):
         git(self.new, "init", "-q")
@@ -362,36 +402,15 @@ class CloneInAPrivateFolder(WithRoots):
         self.assertEqual(shown, [""])
 
 
-class RestoreUsesTheRule(WithRoots):
-    """`restore` plans with the settings from `flags.decide`. `Decide` in `test_flags.py` tests the rule itself."""
-
-    def plan(self, build_tests=None):
-        """The plan command of a restore from OLD, whose build has the test targets."""
-        flags.save(self.old, flags.Settings(True, ["-Xswiftc", "-DX"]))
-        # Without the clone and the relocation, the plan step runs on every system.
-        with mock.patch.object(restore, "_run") as run, mock.patch.object(restore.relocate, "relocate") as relocate:
-            relocate.return_value = {"patched": 0, "files": 0}
-            with self.assertRaises(manifest.NoManifest):  # nothing wrote a manifest in NEW
-                restore.restore(self.old, self.new, build_tests=build_tests, hashing=False, log=lambda *_: None)
-        return run.call_args_list[-1].args[0]
-
-    def test_the_plan_uses_the_saved_settings(self):
-        self.assertEqual(self.plan(), ["swift", "build", "--package-path", self.new, "--build-tests",
-                                       "--print-manifest-job-graph", "-Xswiftc", "-DX"])
-
-    def test_an_explicit_no_tests_wins_over_the_saved_choice(self):
-        self.assertNotIn("--build-tests", self.plan(build_tests=False))
-
-
 class ForcedRestore(WithRoots):
     """`test_donor.py` tests what --force skips."""
 
     def test_force_goes_on_with_a_warning(self):
-        flags.save(self.old, flags.Settings(True, ["-c", "release"]))
+        flags.save(self.old, Settings(True, ["-c", "release"]))
         write(manifest.manifest_path(self.old, "release"), "commands:\n", "w")
         lines = []
-        with self.assertRaisesRegex(restore.RestoreError, "copying"):
-            self.restore(fail="cp", raw_flags=None, force=True, log=lines.append)
+        with self.assertRaisesRegex(ToolchainError, "copying"):
+            self.restore(fail="clone", raw_flags=None, force=True, log=lines.append)
         self.assertEqual(len(warnings_in(lines)), 1, lines)
         self.assertIn("%s has no Swift module" % self.old, lines[0])
 

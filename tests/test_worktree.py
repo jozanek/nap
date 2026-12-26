@@ -5,11 +5,16 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import flags, restore, swift, worktree
+from nap import doctor, flags, restore, swift, worktree
 from nap.cargo import build as cargo_build, restore as cargo_restore
+from nap.manifest import manifest_path
+from nap.toolchain import ToolchainError
 
 from . import cargo_fake
+from .fake_toolchain import FakeToolchain
 from .util import git, hide_cargo_settings, put, warnings_in, write
+
+BUILT = flags.Settings(True, flags.HASHING)  # the settings of a donor that `nap build` made with no flags
 
 
 class FitName(unittest.TestCase):
@@ -48,7 +53,7 @@ class FitName(unittest.TestCase):
 
 
 class WithDonor(unittest.TestCase):
-    """A donor on `main`, with a bare `origin`. No Swift is needed."""
+    """A donor on `main` with a finished build, and a bare `origin`. No Swift is needed."""
 
     def setUp(self):
         self.base = os.path.realpath(tempfile.mkdtemp())
@@ -60,7 +65,7 @@ class WithDonor(unittest.TestCase):
         git(self.donor, "commit", "-q", "--allow-empty", "-m", "first")
         git(self.donor, "remote", "add", "origin", self.origin)
         git(self.donor, "push", "-q", "origin", "main")
-        flags.save(self.donor, flags.Settings(True, []))
+        swift.build(FakeToolchain(), self.donor)
 
     def worktrees(self):
         return git(self.donor, "worktree", "list").splitlines()
@@ -68,10 +73,36 @@ class WithDonor(unittest.TestCase):
     def branches(self):
         return git(self.donor, "branch", "--list", "--format=%(refname:short)").splitlines()
 
-    def new_worktree(self, branch, **kwargs):
+    def new_worktree(self, branch, fail=None, **kwargs):
+        """Run `new` with a fake toolchain, `self.toolchain`. Its operation FAIL fails."""
         kwargs.setdefault("log", lambda *_: None)
-        with mock.patch.object(swift, "supports_hashing", return_value=False):
-            return worktree.new_worktree(self.donor, branch, force=True, **kwargs)
+        self.toolchain = FakeToolchain(fail=fail)
+        return worktree.new_worktree(self.toolchain, self.donor, branch, **kwargs)
+
+
+class WholeNew(WithDonor):
+    """`new` and `refresh` from the first step to the last one."""
+
+    def test_new_makes_a_worktree_with_a_restored_build(self):
+        path = self.new_worktree("feature/login")
+        self.assertEqual(len(self.worktrees()), 2)
+        self.assertEqual(git(path, "rev-parse", "--abbrev-ref", "HEAD"), "feature/login")
+        self.assertEqual(git(path, "rev-parse", "HEAD"), git(self.donor, "rev-parse", "HEAD"))
+        self.assertEqual([call[0] for call in self.toolchain.calls], ["clone", "plan"])
+        self.assertEqual(self.toolchain.calls[-1], ("plan", path, BUILT))
+        self.assertEqual(flags.load(path), BUILT)
+        self.assertEqual(doctor.doctor(path), [("M", "match")])
+
+    def test_refresh_moves_the_donor_and_builds_it(self):
+        git(self.donor, "commit", "-q", "--allow-empty", "-m", "second")
+        git(self.donor, "push", "-q", "origin", "main")
+        git(self.donor, "reset", "-q", "--hard", "HEAD~1")
+        for fail, code in ((None, 0), ("build", 1)):
+            with self.subTest(fail=fail):
+                toolchain = FakeToolchain(fail=fail)
+                self.assertEqual(worktree.refresh(toolchain, self.donor, log=lambda *_: None), code)
+                self.assertEqual(toolchain.calls, [("build", self.donor, BUILT)])
+                self.assertEqual(git(self.donor, "rev-parse", "HEAD"), git(self.origin, "rev-parse", "main"))
 
 
 class NewWorktreeFailure(WithDonor):
@@ -86,11 +117,10 @@ class NewWorktreeFailure(WithDonor):
         return mock.patch.object(worktree, "git", side_effect=run)
 
     def failed_restore(self, branch):
-        """Run `new` with a restore that fails. Return the warnings of the rollback."""
+        """Run `new` with a plan that fails. Return the warnings of the rollback."""
         lines = []
-        with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
-            with self.assertRaisesRegex(restore.RestoreError, "boom"):  # the first error is the one we raise
-                self.new_worktree(branch, log=lines.append)
+        with self.assertRaisesRegex(ToolchainError, "planning the build"):  # the first error is the one we raise
+            self.new_worktree(branch, fail="plan", log=lines.append)
         return warnings_in(lines)
 
     def test_a_failed_worktree_removal_keeps_the_new_branch_and_says_so(self):
@@ -123,28 +153,22 @@ class NewWorktreeFailure(WithDonor):
     def test_after_a_clean_rollback_the_same_command_works_again(self):
         warnings = self.failed_restore("feature/login")
         self.assertEqual(len(warnings), 1, warnings)  # only the line that says that the worktree is gone
-        with mock.patch.object(restore, "restore"):
-            path = self.new_worktree("feature/login")
+        path = self.new_worktree("feature/login")
         self.assertTrue(os.path.isdir(path))
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
     def test_a_failed_restore_removes_the_worktree_and_the_new_branch_and_names_the_worktree(self):
-        lines = []
-        with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
-            with self.assertRaisesRegex(restore.RestoreError, "boom"):
-                self.new_worktree("feature/login", log=lines.append)
+        warnings = self.failed_restore("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
         self.assertEqual(sorted(os.listdir(self.base)), ["origin.git", "wt-donor"])  # no folder is left
         # The error of `restore` can name a path in the worktree. The user must know that the path is gone.
         path = os.path.join(self.base, worktree.fit_name("feature/login", len("wt-donor")))
-        self.assertEqual(lines[-1], "warning: the restore did not finish; removed the new worktree %s" % path)
+        self.assertEqual(warnings, ["warning: the restore did not finish; removed the new worktree %s" % path])
 
     def test_a_failed_restore_keeps_a_branch_that_existed(self):
         git(self.donor, "branch", "feature/login")
-        with mock.patch.object(restore, "restore", side_effect=restore.RestoreError("boom")):
-            with self.assertRaises(restore.RestoreError):
-                self.new_worktree("feature/login")
+        self.failed_restore("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
@@ -155,35 +179,27 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
 
-    def test_a_worktree_that_worked_stays(self):
-        with mock.patch.object(restore, "restore"):
-            path = self.new_worktree("feature/login")
-        self.assertTrue(os.path.isdir(path))
-        self.assertEqual(len(self.worktrees()), 2)
-
 
 class GitArguments(WithDonor):
     """A value that starts with `-` must never reach git as an option."""
 
+    def refused_refresh(self, message, **kwargs):
+        """Run `refresh`. It must stop with MESSAGE before the build."""
+        toolchain = FakeToolchain()
+        with self.assertRaisesRegex(worktree.WorktreeError, message):
+            worktree.refresh(toolchain, self.donor, log=lambda *_: None, **kwargs)
+        self.assertEqual(toolchain.calls, [])
+
     def test_refresh_refuses_a_remote_that_starts_with_a_dash(self):
         marker = os.path.join(self.base, "marker")
-        with self.assertRaisesRegex(worktree.WorktreeError, "starts with"):
-            worktree.refresh(self.donor, remote="--upload-pack=touch " + marker, build=False, log=lambda *_: None)
+        self.refused_refresh("starts with", remote="--upload-pack=touch " + marker)
         self.assertFalse(os.path.exists(marker))  # git did not run the command
 
     def test_refresh_refuses_a_branch_that_starts_with_a_dash(self):
-        with self.assertRaisesRegex(worktree.WorktreeError, "starts with"):
-            worktree.refresh(self.donor, branch="--all", build=False, log=lambda *_: None)
+        self.refused_refresh("starts with", branch="--all")
 
     def test_refresh_refuses_a_branch_name_that_git_does_not_allow(self):
-        with self.assertRaisesRegex(worktree.WorktreeError, "not a valid branch name"):
-            worktree.refresh(self.donor, branch="a..b", build=False, log=lambda *_: None)
-
-    def test_refresh_works_with_a_good_remote_and_branch(self):
-        git(self.donor, "commit", "-q", "--allow-empty", "-m", "second")
-        git(self.donor, "push", "-q", "origin", "main")
-        self.assertEqual(worktree.refresh(self.donor, build=False, log=lambda *_: None), 0)
-        self.assertEqual(git(self.donor, "rev-parse", "HEAD"), git(self.origin, "rev-parse", "main"))
+        self.refused_refresh("not a valid branch name", branch="a..b")
 
     def test_new_refuses_a_branch_that_starts_with_a_dash(self):
         with self.assertRaisesRegex(worktree.WorktreeError, "starts with"):
@@ -207,8 +223,7 @@ class GitArguments(WithDonor):
 
     def test_new_starts_the_branch_at_the_base(self):
         git(self.donor, "commit", "-q", "--allow-empty", "-m", "second")
-        with mock.patch.object(restore, "restore"):
-            path = self.new_worktree("feature/login", base="HEAD~1")
+        path = self.new_worktree("feature/login", base="HEAD~1")
         self.assertEqual(git(path, "rev-parse", "HEAD"), git(self.donor, "rev-parse", "HEAD~1"))
 
 
@@ -221,24 +236,21 @@ class NewWorktreePreflight(WithDonor):
         shutil.rmtree(build)
         os.symlink(os.path.join(self.base, "nowhere"), build)
         with self.assertRaisesRegex(worktree.WorktreeError, "symlink"):
-            self.new_worktree("feature/login")
+            self.new_worktree("feature/login", force=True)
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
 
     def test_without_force_the_problems_of_the_manifest_stop_it_too(self):
-        with mock.patch.object(swift, "supports_hashing", return_value=False):
-            with self.assertRaisesRegex(worktree.WorktreeError, r"debug.yaml does not exist(.|\n)*Use --force"):
-                worktree.new_worktree(self.donor, "feature/login", log=lambda *_: None)
+        os.remove(manifest_path(self.donor))
+        with self.assertRaisesRegex(worktree.WorktreeError, r"debug.yaml does not exist(.|\n)*Use --force"):
+            self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
 
-    def test_the_toolchain_is_asked_once_and_a_warning_comes_once(self):
+    def test_with_force_the_warning_comes_once(self):
+        os.remove(manifest_path(self.donor))
         lines = []
-        with mock.patch.object(swift, "supports_hashing", return_value=False) as asked, \
-                mock.patch.object(restore, "_run", side_effect=restore.RestoreError("at the clone")):
-            with self.assertRaisesRegex(restore.RestoreError, "at the clone"):
-                worktree.new_worktree(self.donor, "feature/login", force=True, log=lines.append)
-        self.assertEqual(asked.call_count, 1)
+        self.new_worktree("feature/login", force=True, log=lines.append)
         self.assertEqual(len([line for line in lines if "debug.yaml does not exist" in line]), 1, lines)
 
     def test_a_link_in_the_branch_is_refused_when_git_has_made_the_folder(self):
@@ -271,6 +283,7 @@ class CargoProject(WithDonor):
         path = self.new_worktree("feature/a-long-branch-name")
         self.assertEqual(path, os.path.join(self.base, "feature-a-long-branch-name"))
         self.assertTrue(os.path.isdir(os.path.join(path, "target", "debug", "build", "dep")))
+        self.assertEqual(self.toolchain.calls, [])  # no step of the Swift restore ran
 
     def test_a_bad_donor_is_refused_before_git_changes(self):
         shutil.rmtree(os.path.join(self.donor, "target"))
@@ -287,9 +300,11 @@ class CargoProject(WithDonor):
 
     def test_refresh_moves_the_donor_and_runs_the_saved_commands(self):
         git(self.donor, "push", "-q", "origin", "main")
+        toolchain = FakeToolchain()
         with mock.patch.object(cargo_build, "build", return_value=5) as build:
-            self.assertEqual(worktree.refresh(self.donor, log=lambda *_: None), 5)
+            self.assertEqual(worktree.refresh(toolchain, self.donor, log=lambda *_: None), 5)
         self.assertEqual(build.call_args[0], (self.donor,))
+        self.assertEqual(toolchain.calls, [])
 
 
 class NewWorktreePath(unittest.TestCase):
@@ -301,16 +316,11 @@ class NewWorktreePath(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", donor], check=True)
         user = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
         subprocess.run(["git", "-C", donor] + user + ["commit", "-q", "--allow-empty", "-m", "first"], check=True)
-        flags.save(donor, flags.Settings(True, []))
+        swift.build(FakeToolchain(), donor)
         return donor
 
     def new_worktree(self, donor, branch, parent=None):
-        with mock.patch.object(swift, "supports_hashing", return_value=False), mock.patch.object(
-            restore, "restore"
-        ) as fake_restore:
-            path = worktree.new_worktree(donor, branch, parent=parent, force=True, log=lambda *_: None)
-        fake_restore.assert_called_once()
-        return path
+        return worktree.new_worktree(FakeToolchain(), donor, branch, parent=parent, log=lambda *_: None)
 
     def worktrees(self, donor):
         r = subprocess.run(["git", "-C", donor, "worktree", "list"], capture_output=True, text=True, check=True)
@@ -321,6 +331,7 @@ class NewWorktreePath(unittest.TestCase):
         path = self.new_worktree(donor, "feature/login")
         self.assertEqual(len(os.fsencode(path)), len(os.fsencode(donor)))
         self.assertEqual(len(self.worktrees(donor)), 2)
+        self.assertEqual(doctor.doctor(path), [("M", "match")])
 
     def test_non_ascii_characters_in_the_donor_name_are_refused_before_the_worktree_exists(self):
         # The new name is ASCII and has as many bytes as the donor name. A module file stores

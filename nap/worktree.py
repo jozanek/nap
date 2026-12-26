@@ -91,7 +91,7 @@ def _dirty(folder):
     return git(folder, "status", "--porcelain", "--untracked-files=no")
 
 
-def refresh(donor, remote="origin", branch="main", log=print, build=True):
+def refresh(toolchain, donor, remote="origin", branch="main", log=print):
     """Move DONOR to the latest REMOTE/BRANCH and build it. Return the build's exit code."""
     donor = os.path.realpath(donor)
     _no_dash(remote, "the remote")
@@ -103,11 +103,9 @@ def refresh(donor, remote="origin", branch="main", log=print, build=True):
     # A branch can be checked out in one worktree only, so the donor stays detached.
     git(donor, "checkout", "--detach", "%s/%s" % (remote, branch))
     log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
-    if not build:
-        return 0
     if cargo_project.is_project(donor):
         return cargo_build.build(donor, log=log)
-    return swift.build(donor).returncode
+    return swift.build(toolchain, donor).returncode
 
 
 def _undo(donor, path, branch, new_branch, log):
@@ -136,7 +134,7 @@ def _undo(donor, path, branch, new_branch, log):
             log("warning: could not delete the new branch: %s" % e)
 
 
-def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
+def new_worktree(toolchain, donor, branch, base=None, parent=None, force=False, log=print):
     """Make a worktree for BRANCH and restore the donor's build into it. Return its path."""
     donor = os.path.realpath(donor)
     parent = os.path.realpath(parent) if parent else os.path.dirname(donor)
@@ -151,9 +149,8 @@ def new_worktree(donor, branch, base=None, parent=None, force=False, log=print):
     if cargo:
         check, restore = cargo_restore.check, cargo_restore.restore
     else:
-        hashing = swift.supports_hashing()
-        check = functools.partial(donor_mod.check, hashing=hashing)
-        restore = functools.partial(restore_mod.restore, hashing=hashing)
+        check = functools.partial(donor_mod.check, hashing=toolchain.supports_hashing())
+        restore = functools.partial(restore_mod.restore, toolchain)
     # The folder does not exist yet. `restore` checks it again when git has made it: the branch can hold
     # a symlink in place of the build folder. It also shows the warnings, so we do not show them here.
     error = check(donor, path, new_exists=False).error(force)
