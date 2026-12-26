@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from nap import trim
+from nap.swift import trim
 
 from .util import write
 

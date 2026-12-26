@@ -15,8 +15,8 @@ dependencies = []
 nap = "nap.cli:main"
 
 [tool.setuptools]
-packages = ["nap", "nap.cargo"]
+packages = ["nap", "nap.cargo", "nap.swift"]
 
 [tool.setuptools.package-data]
-nap = ["data/*.json"]
 "nap.cargo" = ["nap-rustc"]
+"nap.swift" = ["data/*.json"]

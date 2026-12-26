@@ -3,10 +3,10 @@ import os
 import subprocess
 from unittest import mock
 
-from nap import argshash
-from nap.flags import HASHING_FLAG
-from nap.manifest import manifest_path
-from nap.options import Table
+from nap.swift import argshash
+from nap.swift.flags import HASHING_FLAG
+from nap.swift.manifest import manifest_path
+from nap.swift.options import Table
 
 TABLE = Table()
 SWIFTC = "/t/usr/bin/swiftc"

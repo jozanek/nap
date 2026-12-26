@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import doctor, manifest, toolchain
-from nap.flags import Settings
-from nap.toolchain import Toolchain, ToolchainError
+from nap.swift import doctor, manifest, toolchain
+from nap.swift.flags import Settings
+from nap.swift.toolchain import Toolchain, ToolchainError
 
 from .fake_toolchain import FakeToolchain, module_args
 from .test_integration import SLOW, write_files

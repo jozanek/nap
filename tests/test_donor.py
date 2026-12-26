@@ -1,4 +1,7 @@
-"""`donor.check`: each check, their order, and the same answer from `restore` and `status`. No Swift is needed."""
+"""The checks of a Swift donor: each one, their order, and the same answer from `restore` and `status`.
+
+No Swift is needed. `test_cargo_restore.py` tests the checks of a cargo project.
+"""
 import contextlib
 import json
 import os
@@ -7,8 +10,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import donor, flags, restore, status
-from nap.toolchain import ToolchainError
+from nap import donor, status
+from nap.swift import donor as swift_donor, flags, restore
+from nap.swift.toolchain import ToolchainError
 
 from .fake_toolchain import FakeToolchain
 from .util import warnings_in, write
@@ -42,6 +46,46 @@ def other_volume(folder):
         yield
 
 
+class BuildProblem(unittest.TestCase):
+    def setUp(self):
+        self.base = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base, True)
+        self.build = os.path.join(self.base, ".build")
+
+    def test_a_real_folder_is_fine(self):
+        os.makedirs(self.build)
+        for role in ("OLD", "NEW"):
+            self.assertIsNone(donor.build_problem(self.build, role))
+
+    def test_a_folder_that_does_not_exist_is_not_a_symlink_problem(self):
+        for role in ("OLD", "NEW"):
+            self.assertIsNone(donor.build_problem(self.build, role))
+
+    def test_a_symlink_to_a_folder_is_a_problem_and_the_text_names_the_link(self):
+        os.makedirs(os.path.join(self.base, "elsewhere"))
+        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
+        self.assertEqual(donor.build_problem(self.build, "OLD"), "%s is a symlink. Use a real folder." % self.build)
+
+    def test_the_advice_for_new_is_to_remove_the_link(self):
+        # A real folder in NEW is no help: `restore` refuses a NEW that has a `.build` folder.
+        os.symlink(os.path.join(self.base, "nowhere"), self.build)
+        self.assertEqual(
+            donor.build_problem(self.build, "NEW"),
+            "%s is a symlink. Remove the link, not the folder behind it. "
+            "If a branch tracks the link, remove it from the branch." % self.build,
+        )
+
+    def test_a_symlink_to_nothing_is_a_problem(self):
+        os.symlink(os.path.join(self.base, "nowhere"), self.build)
+        self.assertIn("symlink", donor.build_problem(self.build, "OLD"))
+
+    def test_a_trailing_slash_does_not_hide_a_symlink(self):
+        os.makedirs(os.path.join(self.base, "elsewhere"))
+        os.symlink(os.path.join(self.base, "elsewhere"), self.build)
+        for suffix in ("/", "//"):
+            self.assertIn("symlink", donor.build_problem(self.build + suffix, "OLD"))
+
+
 class WithFolders(unittest.TestCase):
     """OLD is a good donor for NEW. Each test breaks something."""
 
@@ -55,7 +99,7 @@ class WithFolders(unittest.TestCase):
 
     def check(self, new=None, **kwargs):
         kwargs.setdefault("hashing", True)
-        return donor.check(self.old, new or self.new, **kwargs)
+        return swift_donor.check(self.old, new or self.new, **kwargs)
 
     def assertProblems(self, verdict, *parts):
         """The verdict has exactly one problem for each of PARTS, in this order. Each problem holds its part."""

@@ -5,10 +5,12 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import doctor, flags, restore, swift, worktree
+from nap import worktree
 from nap.cargo import build as cargo_build, restore as cargo_restore
-from nap.manifest import manifest_path
-from nap.toolchain import ToolchainError
+from nap.restore import RestoreError
+from nap.swift import build as swift_build, doctor, flags, restore as swift_restore
+from nap.swift.manifest import manifest_path
+from nap.swift.toolchain import ToolchainError
 
 from . import cargo_fake
 from .fake_toolchain import FakeToolchain
@@ -65,7 +67,7 @@ class WithDonor(unittest.TestCase):
         git(self.donor, "commit", "-q", "--allow-empty", "-m", "first")
         git(self.donor, "remote", "add", "origin", self.origin)
         git(self.donor, "push", "-q", "origin", "main")
-        swift.build(FakeToolchain(), self.donor)
+        swift_build.build(FakeToolchain(), self.donor)
 
     def worktrees(self):
         return git(self.donor, "worktree", "list").splitlines()
@@ -173,7 +175,7 @@ class NewWorktreeFailure(WithDonor):
         self.assertEqual(self.branches(), ["feature/login", "main"])
 
     def test_a_stop_with_ctrl_c_cleans_up_too(self):
-        with mock.patch.object(restore, "restore", side_effect=KeyboardInterrupt):
+        with mock.patch.object(swift_restore, "restore", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
                 self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
@@ -260,7 +262,7 @@ class NewWorktreePreflight(WithDonor):
         link = git(self.donor, "hash-object", "-w", blob)
         git(self.donor, "update-index", "--add", "--cacheinfo", "120000,%s,.build" % link)
         git(self.donor, "commit", "-q", "-m", "a link")
-        with self.assertRaisesRegex(restore.RestoreError, r"symlink\. Remove the link"):
+        with self.assertRaisesRegex(RestoreError, r"symlink\. Remove the link"):
             self.new_worktree("feature/login")
         self.assertEqual(len(self.worktrees()), 1)
         self.assertEqual(self.branches(), ["main"])
@@ -292,8 +294,8 @@ class CargoProject(WithDonor):
         self.assertEqual((len(self.worktrees()), self.branches()), (1, ["main"]))
 
     def test_a_failed_restore_removes_the_worktree_and_the_new_branch(self):
-        with mock.patch.object(cargo_restore, "_clone", side_effect=restore.RestoreError("boom")):
-            with self.assertRaisesRegex(restore.RestoreError, "boom"):
+        with mock.patch.object(cargo_restore, "_clone", side_effect=RestoreError("boom")):
+            with self.assertRaisesRegex(RestoreError, "boom"):
                 self.new_worktree("feature/login")
         self.assertEqual((len(self.worktrees()), self.branches()), (1, ["main"]))
         self.assertFalse(os.path.exists(os.path.join(self.base, "feature-login")))
@@ -316,7 +318,7 @@ class NewWorktreePath(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", donor], check=True)
         user = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
         subprocess.run(["git", "-C", donor] + user + ["commit", "-q", "--allow-empty", "-m", "first"], check=True)
-        swift.build(FakeToolchain(), donor)
+        swift_build.build(FakeToolchain(), donor)
         return donor
 
     def new_worktree(self, donor, branch, parent=None):

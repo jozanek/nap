@@ -34,6 +34,8 @@ import os
 import re
 import stat
 
+from ..donor import build_problem
+
 BLOCK = 4096
 PCM_HEADER = 256 * 1024
 # The bytes before which a path can end. In the builds that we measured, "/", "\0" and '"' follow
@@ -178,27 +180,6 @@ def root_problem(old_root, new_root):
             "than an ASCII byte, so the bit patterns of the two paths have different sizes. "
             "Use ASCII only in the part where the two paths differ."
         )
-    return None
-
-
-_LINK_ADVICE = {
-    "OLD": "Use a real folder.",
-    "NEW": "Remove the link, not the folder behind it. If a branch tracks the link, remove it from the branch.",
-}
-
-
-def build_problem(build, role):
-    """Say why the build folder BUILD can not be cloned or patched, or return None.
-
-    ROLE is "OLD" (the donor) or "NEW" (the worktree that gets the clone). It
-    changes the advice: the donor needs a real folder, and NEW needs no `.build`.
-
-    A symlink is the problem. `cp` copies a symlink as a symlink. Then the new
-    worktree would share the build folder of the donor, and we would patch the donor.
-    """
-    # With a trailing slash, `islink` follows the link and says False.
-    if os.path.islink(build.rstrip(os.sep)):
-        return "%s is a symlink. %s" % (build, _LINK_ADVICE[role])
     return None
 
 

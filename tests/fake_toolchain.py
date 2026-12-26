@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 
-from nap.toolchain import ToolchainError, clone_command, run_step
+from nap.swift.toolchain import ToolchainError, clone_command, run_step
 
 from .util import compile_args, module_text, structure_text, write_manifest, write_priors
 
@@ -55,7 +55,7 @@ def _plan(root, flags):
 
 
 class FakeToolchain:
-    """Has the same operations as `nap.toolchain.Toolchain`.
+    """Has the same operations as `nap.swift.toolchain.Toolchain`.
 
     `hashing`: does this toolchain know the file hashing flag?
     `fail`: the name of the operation that fails (`build`, `test`, `plan` or `clone`), or None.

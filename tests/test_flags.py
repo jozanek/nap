@@ -3,7 +3,7 @@ import os
 import tempfile
 import unittest
 
-from nap import flags, swift
+from nap.swift import build as swift_build, flags
 
 from .fake_toolchain import FakeToolchain
 from .util import write
@@ -96,9 +96,9 @@ class Configuration(unittest.TestCase):
 
 
 def run_build(root, *args, hashing=False, fail=None, **kwargs):
-    """Run `swift.build` with a fake toolchain. Return the settings that the toolchain got."""
+    """Run `swift_build.build` with a fake toolchain. Return the settings that the toolchain got."""
     toolchain = FakeToolchain(hashing, fail)
-    swift.build(toolchain, root, *args, **kwargs)
+    swift_build.build(toolchain, root, *args, **kwargs)
     [(_, _, settings)] = toolchain.calls
     return settings
 
@@ -161,13 +161,13 @@ class TestUsesTheRule(unittest.TestCase):
         root = tempfile.mkdtemp()
         flags.save(root, flags.Settings(True, ["-Xswiftc", "-DX"]))  # saved with Xcode 16
         toolchain = FakeToolchain(hashing=True)
-        swift.test(toolchain, root, ["--filter", "A"])
+        swift_build.test(toolchain, root, ["--filter", "A"])
         self.assertEqual(toolchain.calls,
                          [("test", root, ["-Xswiftc", "-DX"] + flags.HASHING + ["--filter", "A"])])
 
     def test_the_tests_need_saved_flags(self):
-        with self.assertRaises(swift.NoFlagsError):
-            swift.test(FakeToolchain(), tempfile.mkdtemp())
+        with self.assertRaises(swift_build.NoFlagsError):
+            swift_build.test(FakeToolchain(), tempfile.mkdtemp())
 
 
 if __name__ == "__main__":

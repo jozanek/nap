@@ -14,8 +14,8 @@ import os
 import re
 import subprocess
 
-from . import donor as donor_mod, restore as restore_mod, swift
 from .cargo import build as cargo_build, project as cargo_project, restore as cargo_restore
+from .swift import build as swift_build, donor as swift_donor, restore as swift_restore
 
 MIN_NAME = 8
 
@@ -112,7 +112,7 @@ def refresh(toolchain, donor, remote="origin", branch="main", log=print):
     log("donor is at %s" % git(donor, "log", "-1", "--format=%h %s"))
     if cargo_project.is_project(donor):
         return cargo_build.build(donor, log=log)
-    return swift.build(toolchain, donor).returncode
+    return swift_build.build(toolchain, donor).returncode
 
 
 def _undo(donor, path, branch, new_branch, log):
@@ -156,8 +156,8 @@ def new_worktree(toolchain, donor, branch, base=None, parent=None, force=False, 
     if cargo:
         check, restore = cargo_restore.check, cargo_restore.restore
     else:
-        check = functools.partial(donor_mod.check, hashing=toolchain.supports_hashing())
-        restore = functools.partial(restore_mod.restore, toolchain)
+        check = functools.partial(swift_donor.check, hashing=toolchain.supports_hashing())
+        restore = functools.partial(swift_restore.restore, toolchain)
     # The folder does not exist yet. `restore` checks it again when git has made it: the branch can hold
     # a symlink in place of the build folder. It also shows the warnings, so we do not show them here.
     error = check(donor, path, new_exists=False).error(force)

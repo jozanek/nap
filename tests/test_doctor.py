@@ -4,7 +4,8 @@ import io
 import tempfile
 import unittest
 
-from nap import cli, doctor
+from nap import cli
+from nap.swift import doctor
 
 from .util import TABLE, add_module, make_root, priors_of, read, write, write_priors
 

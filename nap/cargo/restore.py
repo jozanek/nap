@@ -13,7 +13,7 @@ Then a normal cargo command in NEW compiles only the repository's own packages.
 import os
 import subprocess
 
-from .. import donor, relocate
+from .. import donor
 from ..restore import RestoreError, private_folder
 from . import apfs, build, project
 
@@ -39,7 +39,7 @@ def check(old, new, *, new_exists=True):
 
 def _old_problem(old):
     target = os.path.join(old, project.TARGET)
-    problem = relocate.build_problem(target, "OLD")
+    problem = donor.build_problem(target, "OLD")
     if problem:
         return problem
     vendor = project.vendor_folder(old)
@@ -56,7 +56,7 @@ def _old_problem(old):
 
 def _new_problem(new):
     target = os.path.join(new, project.TARGET)
-    problem = relocate.build_problem(target, "NEW")
+    problem = donor.build_problem(target, "NEW")
     if problem:
         return problem
     if not os.path.isdir(new):

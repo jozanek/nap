@@ -1,6 +1,6 @@
 # Third-party notices
 
-## nap/data/swift-driver-options.json
+## nap/swift/data/swift-driver-options.json
 
 This file is derived from `Sources/SwiftOptions/Options.swift` in the
 [swift-driver](https://github.com/swiftlang/swift-driver) project, branch

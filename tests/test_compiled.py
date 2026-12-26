@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from nap import compiled
+from nap.swift import compiled
 
 from .util import SWIFTC, add_module, make_root, priors_of, read, write, write_priors
 

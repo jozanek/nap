@@ -1,8 +1,8 @@
 import hashlib
 import unittest
 
-from nap import argshash
-from nap.options import Table
+from nap.swift import argshash
+from nap.swift.options import Table
 
 TABLE = Table()
 

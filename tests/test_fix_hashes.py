@@ -7,9 +7,10 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import cli, doctor, flags, manifest, restore
-from nap.flags import HASHING, Settings
-from nap.toolchain import ToolchainError
+from nap import cli
+from nap.swift import doctor, flags, manifest, restore
+from nap.swift.flags import HASHING, Settings
+from nap.swift.toolchain import ToolchainError
 
 from .fake_toolchain import FakeToolchain
 from .util import (TABLE, add_module, arguments_hash, copy, git, make_root, priors_of, read, warnings_in, write,
@@ -380,7 +381,7 @@ class CloneInAPrivateFolder(WithRoots):
             states.append(os.path.exists(os.path.join(self.new, ".build")))
         real_relocate = restore.relocate.relocate
         with mock.patch.object(restore.relocate, "relocate", side_effect=lambda *a: look() or real_relocate(*a)), \
-                mock.patch.object(restore, "_remove"):  # a kill: no cleanup runs
+                mock.patch.object(restore, "remove"):  # a kill: no cleanup of `.build` runs
             with self.assertRaises(ToolchainError):
                 self.restore(fail="plan")
         self.assertEqual(states, [False])
