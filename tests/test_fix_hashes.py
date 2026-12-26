@@ -7,12 +7,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from nap import argshash, cli, doctor, flags, manifest, restore
+from nap import cli, doctor, flags, manifest, restore
 from nap.flags import HASHING, Settings
 from nap.toolchain import ToolchainError
 
 from .fake_toolchain import FakeToolchain
-from .util import SWIFTC, TABLE, add_module, copy, git, make_root, priors_of, read, warnings_in, write, write_priors
+from .util import (TABLE, add_module, arguments_hash, copy, git, make_root, priors_of, read, warnings_in, write,
+                   write_priors)
 
 DX = ["-Xswiftc", "-DX"]
 
@@ -31,7 +32,7 @@ class FixHashes(unittest.TestCase):
         old_hash = write_priors(old, old_args)
         self.clone_record(old, new)
         self.assertEqual(restore.fix_hashes(old, new, TABLE), [("M", "patched")])
-        new_hash = argshash.compute_hash(TABLE, new_args, argshash.swift_driver_path(SWIFTC))
+        new_hash = arguments_hash(new_args)
         data = read(priors_of(new))
         self.assertEqual(data.count(new_hash.encode()), 1)
         self.assertEqual(data.count(old_hash.encode()), 0)

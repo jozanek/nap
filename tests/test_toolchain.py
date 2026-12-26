@@ -27,27 +27,38 @@ PACKAGE = {
 
 
 class Commands(unittest.TestCase):
-    """The exact command lines. Only the slow tests run them."""
+    """The exact command line that each operation starts. Only the slow tests run them."""
+
+    def command(self, name, *args, returncode=0):
+        done = subprocess.CompletedProcess([], returncode)
+        with mock.patch.object(toolchain.subprocess, "run", return_value=done) as run:
+            getattr(Toolchain(), name)(*args)
+        return run.call_args.args[0]
 
     def test_build(self):
-        self.assertEqual(toolchain.build_command("/r", Settings(True, ["-DX"])),
+        self.assertEqual(self.command("build", "/r", Settings(True, ["-DX"])),
                          ["swift", "build", "--package-path", "/r", "--build-tests", "-DX"])
-        self.assertEqual(toolchain.build_command("/r", Settings(False, [])), ["swift", "build", "--package-path", "/r"])
+        self.assertEqual(self.command("build", "/r", Settings(False, [])), ["swift", "build", "--package-path", "/r"])
 
     def test_test_has_no_build_tests_flag(self):
-        self.assertEqual(toolchain.test_command("/r", ["-DX", "--filter", "A"]),
+        self.assertEqual(self.command("test", "/r", ["-DX", "--filter", "A"]),
                          ["swift", "test", "--package-path", "/r", "-DX", "--filter", "A"])
 
     def test_plan(self):
         self.assertEqual(
-            toolchain.plan_command("/r", Settings(True, ["-DX"])),
+            self.command("plan", "/r", Settings(True, ["-DX"])),
             ["swift", "build", "--package-path", "/r", "--build-tests", "--print-manifest-job-graph", "-DX"])
         self.assertEqual(
-            toolchain.plan_command("/r", Settings(False, ["-DX"])),
+            self.command("plan", "/r", Settings(False, ["-DX"])),
             ["swift", "build", "--package-path", "/r", "--print-manifest-job-graph", "-DX"])
 
     def test_clone(self):
-        self.assertEqual(toolchain.clone_command("/a/.build", "/b/.build"), ["cp", "-cpR", "/a/.build", "/b/.build"])
+        self.assertEqual(self.command("clone", "/a/.build", "/b/.build"), ["cp", "-cpR", "/a/.build", "/b/.build"])
+
+    def test_a_failed_plan_or_clone_raises(self):
+        for name, args in (("plan", ("/r", Settings(True, []))), ("clone", ("/a/.build", "/b/.build"))):
+            with self.subTest(name=name), self.assertRaisesRegex(ToolchainError, r"failed \(exit code 1\)$"):
+                self.command(name, *args, returncode=1)
 
 
 class Hashing(unittest.TestCase):

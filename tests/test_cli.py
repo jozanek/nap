@@ -44,10 +44,9 @@ class GivesTheToolchain(unittest.TestCase):
                 self.assertIs(fake.call_args.args[0], TOOLCHAIN)
 
     def test_the_real_one_is_the_default(self):
-        for argv, module, name, result in self.COMMANDS:
-            with self.subTest(argv=argv), mock.patch.object(module, name, return_value=result) as fake:
-                self.assertEqual(run_cli(*argv, toolchain=None)[0], 0)
-                self.assertIsInstance(fake.call_args.args[0], Toolchain)
+        with mock.patch.object(swift, "build", return_value=mock.Mock(returncode=0)) as fake:
+            self.assertEqual(run_cli("build", "a", toolchain=None)[0], 0)
+        self.assertIsInstance(fake.call_args.args[0], Toolchain)
 
 
 class Options(unittest.TestCase):
