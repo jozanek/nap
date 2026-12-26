@@ -5,8 +5,6 @@ there must be on purpose. After such a change, save the new text and look at the
 
     python3 -m tests.test_output
 """
-import contextlib
-import io
 import os
 import re
 import shutil
@@ -16,16 +14,16 @@ import time
 import unittest
 from unittest import mock
 
-from nap import cli
 from nap.cargo import project
 
 from . import cargo_fake
 from .fake_toolchain import FakeToolchain
-from .util import git, hide_cargo_settings, put, write
+from .test_cargo_idle import DATA, LIBRARY, TEXT
+from .test_cli import run_cli
+from .util import CHECKOUT, git, hide_cargo_settings, put, write
 
-SAVED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
+SAVED = os.path.join(CHECKOUT, "tests", "output")
 DX = ["--", "-Xswiftc", "-DX"]
-TEXT = "a compiler writes the same words many times. " * 5000  # 0.2 MiB, and almost nothing when compressed
 OPTIONS = 'public static let a: Option = Option("-a", .flag, attributes: [.frontend], helpText: "A")\n'
 
 
@@ -58,23 +56,20 @@ class Output(unittest.TestCase):
 
     def nap(self, *argv, hashing=True, fail=None):
         """Run `nap ARGV` and add its output to the text. HASHING and FAIL are for the fake toolchain."""
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = cli.main(list(argv), FakeToolchain(hashing=hashing, fail=fail))
+        code, out, err = run_cli(*argv, toolchain=FakeToolchain(hashing=hashing, fail=fail))
         self.lines += ["", "$ nap " + " ".join(argv)]
         if fail:
             self.lines.append("(the toolchain fails: %s)" % fail)
         if not hashing:
             self.lines.append("(the toolchain has no file hashing)")
-        for name, stream in (("out", out), ("err", err)):
-            self.lines += ["%s: %s" % (name, line) for line in stream.getvalue().splitlines()]
+        self.lines += ["out: " + line for line in out.splitlines()]
+        self.lines += ["err: " + line for line in err.splitlines()]
         self.lines.append("exit code %d" % code)
 
     def text(self):
         """All output. The parts that are different in each run have a fixed name."""
         text = "\n".join(self.lines[1:]) + "\n"
-        for path, name in ((project.WRAPPER, "/nap/cargo/nap-rustc"), (self.base, "/base")):
-            text = text.replace(path, name)
+        text = text.replace(self.base, "/base").replace(CHECKOUT, "")
         text = re.sub(r"\(\d+ and \d+ bytes\)", "(N and N bytes)", text)
         return re.sub(r"(donor is at|new branch \S+ at) [0-9a-f]+", r"\1 COMMIT", text)
 
@@ -82,23 +77,15 @@ class Output(unittest.TestCase):
         with open(os.path.join(SAVED, name), encoding="utf-8") as f:
             self.assertEqual(self.text(), f.read(), "If you want this change, run `python3 -m tests.test_output`.")
 
-    def test_swift(self):
-        self.run_swift()
-        self.compare("swift.txt")
-
-    def test_cargo(self):
-        self.run_cargo()
-        self.compare("cargo.txt")
-
     # The commands for a Swift package.
 
-    def add_a_program(self, configuration="debug"):
+    def add_a_program(self):
         """Add a link command to the manifest of the donor, and the program that it writes."""
-        program = put(os.path.join(self.donor, ".build", configuration, "tiny"), "x" * 3 * 2**20)
-        write(os.path.join(self.donor, ".build", configuration + ".yaml"),
+        program = put(os.path.join(self.donor, ".build", "debug", "tiny"), "x" * 3 * 2**20)
+        write(os.path.join(self.donor, ".build", "debug.yaml"),
               '  "C.link":\n    outputs: ["%s"]\n    description: "Linking tiny"\n' % program, "a")
 
-    def run_swift(self):
+    def test_swift(self):
         donor, other = self.donor, self.path("wt-other")
         put(os.path.join(donor, ".gitignore"), "/.build\n")
         put(os.path.join(donor, "Package.swift"))
@@ -178,6 +165,7 @@ class Output(unittest.TestCase):
 
         self.title("the options table")
         self.nap("gen-options", put(self.path("Options.swift"), OPTIONS), self.path("table.json"))
+        self.compare("swift.txt")
 
     # The commands for a cargo project.
 
@@ -196,17 +184,17 @@ class Output(unittest.TestCase):
     def make_build(self, root):
         """What a build does. The library can be compressed, and the incremental data can be deleted."""
         cargo_fake.make_build(root)
-        for name in ("build/app/%s/out/libapp.rlib" % cargo_fake.HASH, "incremental/app-1/s-1/dep-graph.bin"):
+        for name in (LIBRARY, DATA):
             put(os.path.join(root, "target", "debug", name), TEXT)
 
-    def trim_idle(self, minutes, *argv, free=2**40):
-        """Run `nap trim-idle` this many MINUTES later, with FREE bytes on the disk."""
+    def trim_idle(self, minutes, *argv):
+        """Run `nap trim-idle` this many MINUTES later, with enough free space on the disk."""
         with mock.patch.object(time, "time", return_value=time.time() + minutes * 60), \
-                mock.patch.object(shutil, "disk_usage", return_value=mock.Mock(free=free)), \
+                mock.patch.object(shutil, "disk_usage", return_value=mock.Mock(free=2**40)), \
                 mock.patch.object(os, "nice"):  # it would slow down the other tests
             self.nap("trim-idle", self.donor, *argv)
 
-    def run_cargo(self):
+    def test_cargo(self):
         donor, other = self.donor, self.path("other")
         put(os.path.join(donor, ".gitignore"), "/target\n")
         cargo_fake.make_project(donor)
@@ -286,11 +274,12 @@ class Output(unittest.TestCase):
         self.nap("restore", donor, other, *DX)
         self.nap("trim", donor, "--configuration", "debug")
         self.nap("doctor", donor)
+        self.compare("cargo.txt")
 
 
 if __name__ == "__main__":
     class Save(Output):
         def compare(self, name):
-            write(put(os.path.join(SAVED, name)), self.text(), "w")
+            put(os.path.join(SAVED, name), self.text())
 
     unittest.main(defaultTest="Save")

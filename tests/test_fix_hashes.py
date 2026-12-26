@@ -13,7 +13,7 @@ from nap.swift.flags import HASHING, Settings
 from nap.swift.toolchain import ToolchainError
 
 from .fake_toolchain import FakeToolchain
-from .util import (TABLE, add_module, arguments_hash, copy, git, make_root, priors_of, read, warnings_in, write,
+from .util import (TABLE, add_module, arguments_hash, copy, files, git, make_root, priors_of, read, warnings_in, write,
                    write_priors)
 
 DX = ["-Xswiftc", "-DX"]
@@ -238,15 +238,6 @@ class WholeRestore(WithRoots):
 SKIP_AS_ROOT = unittest.skipIf(os.geteuid() == 0, "root can remove the files of a read-only folder")
 
 
-def files_under(folder):
-    """The paths of all files under FOLDER, relative to it, sorted."""
-    return sorted(
-        os.path.relpath(os.path.join(dirpath, name), folder)
-        for dirpath, _dirs, names in os.walk(folder)
-        for name in names
-    )
-
-
 class RestoreErrors(WithRoots):
     """A failed step ends in an error that says why, and leaves nothing in NEW."""
 
@@ -329,7 +320,7 @@ class RestoreErrors(WithRoots):
         lines = []
         with self.assertRaisesRegex(ToolchainError, r"planning the build .* failed \(exit code 1\)"):
             self.restore(fail="plan", log=lines.append)  # the first error is the one we raise
-        self.assertEqual(files_under(clone), [os.path.join("read-only", "file")])  # all else is removed
+        self.assertEqual(files(clone), {os.path.join("read-only", "file")})  # all else is removed
         warnings = warnings_in(lines)
         self.assertEqual(len(warnings), 1, lines)
         self.assertIn("could not remove " + clone, warnings[0])

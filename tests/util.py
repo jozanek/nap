@@ -8,6 +8,7 @@ from nap.swift.flags import HASHING_FLAG
 from nap.swift.manifest import manifest_path
 from nap.swift.options import Table
 
+CHECKOUT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TABLE = Table()
 SWIFTC = "/t/usr/bin/swiftc"
 # The `-package-name` that SwiftPM (Swift 6.3) gave to these folder names.
@@ -57,6 +58,12 @@ def put(path, text=""):
 
 def copy(src, dst):
     write(dst, read(src))
+
+
+def files(folder):
+    """The paths of all files in FOLDER."""
+    return {os.path.relpath(os.path.join(parent, name), folder)
+            for parent, _, names in os.walk(folder) for name in names}
 
 
 # A made-up build. `FakeToolchain` writes its files with these helpers too.
