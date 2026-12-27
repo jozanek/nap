@@ -13,12 +13,10 @@ from nap import worktree
 from nap.cargo import apfs, build, idle, project, restore, trim
 
 from . import cargo_fake as fake
+from .cargo_fake import DATA, LIBRARY, TEXT
 from .util import git, hide_cargo_settings, put
 
-TEXT = "a compiler writes the same words many times. " * 5000  # 220 KB, and small when compressed
 MINUTE, HOUR = 60, 3600
-LIBRARY = "build/app/%s/out/libapp.rlib" % fake.HASH
-DATA = "incremental/app-1/s-1/dep-graph.bin"
 
 
 class TrimIdle(unittest.TestCase):
@@ -36,18 +34,12 @@ class TrimIdle(unittest.TestCase):
         git(self.donor, "commit", "-q", "-m", "first")
         self.one = self.add_worktree("one")
         for root in (self.donor, self.one):
-            self.build(root)
+            fake.make_big_build(root)
 
     def add_worktree(self, name):
         path = os.path.join(self.base, name)
         git(self.donor, "worktree", "add", "-q", "-b", name, path)
         return path
-
-    def build(self, root):
-        """Do what a build does. The incremental data is the newest file, as in a real build."""
-        fake.make_build(root)
-        for name in (LIBRARY, DATA):
-            put(self.file(name, root), TEXT)
 
     def file(self, name, root=None):
         return os.path.join(root or self.one, "target", "debug", name)
@@ -177,7 +169,7 @@ class TrimIdle(unittest.TestCase):
     def test_worktrees_without_a_cargo_build(self):
         self.add_worktree("no-build")
         put(os.path.join(self.add_worktree("swift"), "Package.swift"))
-        self.build(os.path.join(self.base, "swift"))
+        fake.make_big_build(os.path.join(self.base, "swift"))
         shutil.rmtree(self.add_worktree("gone"))
         results = self.run_it(25 * HOUR)
         self.assertEqual(set(results), {"donor", "one", "no-build", "swift"})
@@ -186,7 +178,7 @@ class TrimIdle(unittest.TestCase):
 
     def test_after_an_error_the_other_worktrees_go_on(self):
         two = self.add_worktree("two")
-        self.build(two)
+        fake.make_big_build(two)
         real = trim.trim_locked
 
         def trim_locked(target, *args):
@@ -223,7 +215,7 @@ class TrimIdle(unittest.TestCase):
         two, three = self.add_worktree("two"), self.add_worktree("three")
         four = self.add_worktree("four")
         for root in (two, three, four):
-            self.build(root)
+            fake.make_big_build(root)
         real = project.cargo_locks
 
         def cargo_locks(target):

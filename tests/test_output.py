@@ -3,12 +3,13 @@
 `tests/output/` holds the saved text. The skill, scripts and people read these lines, so a change
 there must be on purpose. After such a change, save the new text and look at the diff:
 
-    python3 -m tests.test_output
+    python3 -m tests.test_output save
 """
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -18,7 +19,6 @@ from nap.cargo import project
 
 from . import cargo_fake
 from .fake_toolchain import FakeToolchain
-from .test_cargo_idle import DATA, LIBRARY, TEXT
 from .test_cli import run_cli
 from .util import CHECKOUT, git, hide_cargo_settings, put, write
 
@@ -75,7 +75,7 @@ class Output(unittest.TestCase):
 
     def compare(self, name):
         with open(os.path.join(SAVED, name), encoding="utf-8") as f:
-            self.assertEqual(self.text(), f.read(), "If you want this change, run `python3 -m tests.test_output`.")
+            self.assertEqual(self.text(), f.read(), "If you want this change, run `python3 -m tests.test_output save`.")
 
     # The commands for a Swift package.
 
@@ -177,15 +177,9 @@ class Output(unittest.TestCase):
             if args[0] != "cargo":
                 return real_run(args, *rest, **kwargs)
             if code == 0:
-                self.make_build(kwargs["cwd"])
+                cargo_fake.make_big_build(kwargs["cwd"])
             return subprocess.CompletedProcess(args, code)
         return mock.patch.object(subprocess, "run", side_effect=run)
-
-    def make_build(self, root):
-        """What a build does. The library can be compressed, and the incremental data can be deleted."""
-        cargo_fake.make_build(root)
-        for name in (LIBRARY, DATA):
-            put(os.path.join(root, "target", "debug", name), TEXT)
 
     def trim_idle(self, minutes, *argv):
         """Run `nap trim-idle` this many MINUTES later, with enough free space on the disk."""
@@ -247,11 +241,11 @@ class Output(unittest.TestCase):
         self.nap("refresh", donor)
 
         self.title("trim")
-        self.make_build(other)
+        cargo_fake.make_big_build(other)
         self.nap("trim", other, "--dry-run")
         self.nap("trim", other, "--keep-incremental")
         self.nap("trim", other)
-        self.make_build(other)
+        cargo_fake.make_big_build(other)
         self.trim_idle(10.5)
         self.trim_idle(31, "--dry-run")
         self.trim_idle(31)
@@ -278,8 +272,7 @@ class Output(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    class Save(Output):
-        def compare(self, name):
-            put(os.path.join(SAVED, name), self.text())
-
-    unittest.main(defaultTest="Save")
+    if sys.argv[1:] == ["save"]:
+        del sys.argv[1]  # unittest would look for a test with this name
+        Output.compare = lambda self, name: put(os.path.join(SAVED, name), self.text())
+    unittest.main()
