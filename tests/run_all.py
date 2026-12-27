@@ -1,4 +1,4 @@
-"""Run all tests, including the slow end-to-end tests (they need macOS, Swift and Rust).
+"""Run all tests, including the slow end-to-end tests (they need macOS, Swift, Rust and the network).
 
 usage: python3 tests/run_all.py
 """
