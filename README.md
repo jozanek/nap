@@ -401,6 +401,8 @@ python3 -m unittest discover -s tests -t .      # fast tests, no Swift and no Ru
 python3 tests/run_all.py                         # all tests, with real Swift and cargo builds and git
 ```
 
+The second command needs the network, because `pip` gets `setuptools` for one test.
+
 Python 3.9 or newer, standard library only.
 
 ## Licence
